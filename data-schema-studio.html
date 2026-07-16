@@ -1,0 +1,1824 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Schema Studio — JSON → Join → Tabular</title>
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#101828; --muted:#5D6B82; --line:#DDE4EE; --line2:#EDF1F7;
+  --blue:#2458D6; --blue-bg:#EDF3FF; --blue-line:#C9D9FB;
+  --teal:#0B8F7F; --teal-bg:#E9FAF6; --teal-line:#BCEADF;
+  --violet:#7B3FE4; --violet-bg:#F5EFFF; --violet-line:#DFCEFB;
+  --orange:#D9640D; --orange-bg:#FFF3E8; --orange-line:#F8D9BC;
+  --ok:#0B8A46; --ok-bg:#E8F8EE;
+  --warn:#A66A00; --warn-bg:#FFF6E1;
+  --bad:#CC2B2B; --bad-bg:#FDEBEB;
+  --mono:ui-monospace,'SF Mono','Cascadia Code','JetBrains Mono',Menlo,Consolas,monospace;
+  --sans:'Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;
+  --r:10px; --shadow:0 1px 2px rgba(16,24,40,.05),0 4px 14px rgba(16,24,40,.05);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans)}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+::selection{background:#CFE0FF}
+
+/* ---------- header ---------- */
+header{background:linear-gradient(180deg,#0E1B33,#14264A);color:#EAF0FB;padding:18px 22px 0;position:sticky;top:0;z-index:40}
+.hd-top{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.logo{font:600 19px var(--sans);letter-spacing:.2px}
+.logo .fm{font-family:var(--mono);background:#1F3560;border:1px solid #33518C;border-radius:6px;padding:2px 8px;margin-right:8px;font-size:13px;color:#9FC0FF}
+.hd-sub{color:#9CB0D4;font-size:12.5px}
+nav.tabs{display:flex;gap:4px;margin-top:14px}
+nav.tabs button{background:transparent;border:0;color:#AABBDD;padding:9px 16px;border-radius:9px 9px 0 0;font-weight:600;font-size:13.5px}
+nav.tabs button:hover{color:#fff;background:rgba(255,255,255,.06)}
+nav.tabs button.active{background:var(--bg);color:var(--ink)}
+nav.tabs button .n{display:inline-block;font-family:var(--mono);font-size:11px;background:rgba(255,255,255,.14);border-radius:5px;padding:0 6px;margin-right:7px;transform:translateY(-1px)}
+nav.tabs button.active .n{background:#DFE8F8;color:#2458D6}
+
+main{max-width:1460px;margin:0 auto;padding:18px 22px 80px}
+.tabpanel{display:none}
+.tabpanel.active{display:block}
+
+/* ---------- pipeline strip ---------- */
+.pipe-strip{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding:4px 0 14px}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:9px 14px;min-width:132px;box-shadow:var(--shadow);cursor:pointer;flex:0 0 auto}
+.stage:hover{border-color:#B9C7DE}
+.stage h5{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.stage .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.stage.warn .dot{background:var(--warn)} .stage.bad .dot{background:var(--bad)}
+.stage .v{font:600 15px var(--mono);margin-top:2px}
+.stage .s{font-size:11.5px;color:var(--muted)}
+.arrow{flex:0 0 auto;align-self:center;color:#9AA9C2;padding:0 7px;font-size:16px}
+
+/* ---------- workspace grid ---------- */
+.ws-grid{display:grid;grid-template-columns:295px minmax(0,1fr) 315px;gap:14px;align-items:start}
+@media(max-width:1120px){.ws-grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);margin-bottom:14px}
+.card>h3{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);padding:11px 14px;border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:8px}
+.card>h3 .step{font-family:var(--mono);background:var(--blue-bg);color:var(--blue);border-radius:6px;padding:1px 7px;font-size:11px}
+.card .bd{padding:12px 14px}
+.hint{font-size:12px;color:var(--muted)}
+.mono{font-family:var(--mono)}
+
+/* ---------- sources ---------- */
+.src{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;background:#FBFCFE;cursor:pointer}
+.src:hover{border-color:#B9C7DE}
+.src .ic{font-family:var(--mono);font-size:10px;background:#EEF2F9;border:1px solid var(--line);border-radius:5px;padding:2px 5px;color:var(--muted)}
+.src .nm{font-weight:600;font-size:13px}
+.src .meta{margin-left:auto;font-size:11px;color:var(--muted);font-family:var(--mono)}
+.src.primary{border-color:var(--blue-line);background:var(--blue-bg)}
+.src.primary .ic{background:#fff;color:var(--blue);border-color:var(--blue-line)}
+
+/* ---------- version switcher ---------- */
+.vers{display:flex;gap:6px;flex-wrap:wrap}
+.vers button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 11px;font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--muted)}
+.vers button:hover{border-color:#B9C7DE;color:var(--ink)}
+.vers button.on{background:#14264A;border-color:#14264A;color:#fff}
+.vlabel{font-size:12px;color:var(--muted);margin-top:8px}
+.diff{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px;font-size:12px}
+.diff .drow{display:flex;gap:7px;align-items:flex-start;margin-bottom:5px;font-family:var(--mono);font-size:11.5px}
+.dtag{flex:0 0 auto;border-radius:5px;padding:0 6px;font-weight:700;font-size:10px;line-height:17px}
+.dtag.add{background:var(--ok-bg);color:var(--ok)} .dtag.rem{background:var(--bad-bg);color:var(--bad)} .dtag.chg{background:var(--warn-bg);color:var(--warn)}
+
+/* ---------- field chips ---------- */
+.fields-scroll{max-height:560px;overflow:auto;padding:12px 14px}
+.fgroup{margin-bottom:14px}
+.fgroup h4{font-size:11px;letter-spacing:.6px;text-transform:uppercase;margin-bottom:7px;display:flex;gap:7px;align-items:center}
+.swatch{width:9px;height:9px;border-radius:3px;display:inline-block}
+.chip{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 9px;margin-bottom:6px;font-family:var(--mono);font-size:11.5px;cursor:grab;user-select:none}
+.chip:active{cursor:grabbing}
+.chip:hover{border-color:#9FB4D8;box-shadow:0 2px 6px rgba(20,38,74,.08)}
+.chip.sel{outline:2px solid var(--blue);outline-offset:1px}
+.chip .ty{margin-left:auto;font-size:10px;color:var(--muted);background:var(--line2);border-radius:4px;padding:0 5px}
+.chip .grip{color:#B4C0D6;font-size:12px}
+.c-blue{border-left:3px solid var(--blue)} .c-teal{border-left:3px solid var(--teal)}
+.c-violet{border-left:3px solid var(--violet)} .c-orange{border-left:3px solid var(--orange)}
+
+/* ---------- dropzones / wells ---------- */
+.dz{border:1.5px dashed var(--line);border-radius:8px;background:#FBFCFE;min-height:34px;transition:border-color .12s,background .12s}
+.dz.over{border-color:var(--blue);background:var(--blue-bg)}
+input.dz{width:100%;padding:6px 9px;font-family:var(--mono);font-size:12px;border-style:dashed;outline:none}
+input.dz:focus{border-color:var(--blue);border-style:solid}
+input.dz::placeholder{color:#9AA9C2;font-family:var(--sans)}
+
+/* ---------- join builder ---------- */
+.join{border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px;overflow:hidden}
+.join .jh{display:flex;align-items:center;gap:9px;padding:8px 12px;border-bottom:1px solid var(--line2);flex-wrap:wrap}
+.abadge{font-family:var(--mono);font-weight:700;font-size:11.5px;border-radius:6px;padding:2px 8px}
+.a-teal{background:var(--teal-bg);color:var(--teal);border:1px solid var(--teal-line)}
+.a-violet{background:var(--violet-bg);color:var(--violet);border:1px solid var(--violet-line)}
+.a-orange{background:var(--orange-bg);color:var(--orange);border:1px solid var(--orange-line)}
+.join .jh select{border:1px solid var(--line);border-radius:7px;padding:4px 7px;font-size:12px;background:#fff}
+.join .jh .x{margin-left:auto;border:0;background:transparent;color:var(--muted);font-size:15px;padding:2px 6px;border-radius:6px}
+.join .jh .x:hover{background:var(--bad-bg);color:var(--bad)}
+.rail{display:grid;grid-template-columns:1fr 54px 1fr;align-items:center;gap:0;padding:12px}
+.railside{min-width:0}
+.railside label{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:4px}
+.coupler{display:flex;flex-direction:column;align-items:center;justify-content:center;color:#8DA0C2}
+.coupler .eq{font:700 15px var(--mono);border:1.5px solid var(--line);border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;background:#fff}
+.join.linked .coupler .eq{border-color:var(--ok);color:var(--ok);background:var(--ok-bg)}
+.coupler .wire{width:2px;height:9px;background:var(--line)}
+.join.linked .coupler .wire{background:var(--ok)}
+.jstat{padding:8px 12px;border-top:1px solid var(--line2);font-size:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.meter{flex:1 1 130px;height:7px;background:var(--line2);border-radius:5px;overflow:hidden;min-width:90px}
+.meter i{display:block;height:100%;background:var(--ok)}
+
+/* ---------- badges ---------- */
+.bdg{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;border-radius:6px;padding:2px 8px}
+.bdg.ok{background:var(--ok-bg);color:var(--ok)} .bdg.warn{background:var(--warn-bg);color:var(--warn)} .bdg.bad{background:var(--bad-bg);color:var(--bad)}
+.bdg .b{width:6px;height:6px;border-radius:50%;background:currentColor}
+
+/* ---------- mapping table ---------- */
+.maprow{display:grid;grid-template-columns:16px 124px 96px minmax(0,1fr) 30px;gap:7px;align-items:center;margin-bottom:8px}
+.maprow input.col{border:1px solid var(--line);border-radius:7px;padding:6px 9px;font-weight:600;font-size:12.5px}
+.maprow select{border:1px solid var(--line);border-radius:7px;padding:6px 5px;font-size:12px;font-family:var(--mono);background:#fff}
+.maprow .rm{border:0;background:transparent;color:var(--muted);border-radius:6px;font-size:14px}
+.maprow .rm:hover{background:var(--bad-bg);color:var(--bad)}
+.mstat{grid-column:1/-1;margin-top:-4px}
+.addbtn{border:1.5px dashed var(--line);background:transparent;color:var(--muted);border-radius:8px;padding:7px 12px;font-weight:600;font-size:12.5px;width:100%}
+.addbtn:hover{border-color:var(--blue);color:var(--blue);background:var(--blue-bg)}
+
+/* ---------- buttons ---------- */
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 13px;font-weight:600;font-size:12.5px}
+.btn:hover{border-color:#9FB4D8}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.pri:hover{background:#1B48B8}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* ---------- output ---------- */
+.out-card .bd{padding:0}
+.outbar{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line2);flex-wrap:wrap}
+.viewtog{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.viewtog button{border:0;background:#fff;padding:6px 13px;font-weight:600;font-size:12px;color:var(--muted)}
+.viewtog button.on{background:#14264A;color:#fff}
+.tblwrap{overflow:auto;max-height:460px}
+table.out{border-collapse:collapse;width:100%;font-size:12.5px}
+table.out th{position:sticky;top:0;background:#F2F5FA;border-bottom:2px solid var(--line);padding:8px 12px;text-align:left;font-family:var(--mono);font-size:11.5px;white-space:nowrap}
+table.out th .prov{display:block;font-weight:400;font-size:10px;margin-top:1px}
+table.out td{border-bottom:1px solid var(--line2);padding:7px 12px;font-family:var(--mono);font-size:12px;white-space:nowrap}
+table.out tr:hover td{background:#F7FAFF}
+td.missv{color:#B7B7B7;font-style:italic}
+th.h-blue{box-shadow:inset 0 -2px 0 var(--blue)} th.h-teal{box-shadow:inset 0 -2px 0 var(--teal)}
+th.h-violet{box-shadow:inset 0 -2px 0 var(--violet)} th.h-orange{box-shadow:inset 0 -2px 0 var(--orange)}
+.t-blue{color:var(--blue)} .t-teal{color:var(--teal)} .t-violet{color:var(--violet)} .t-orange{color:var(--orange)}
+
+/* ---------- joined cards view ---------- */
+.jointools{display:flex;gap:8px;align-items:center;padding:10px 14px;flex-wrap:wrap;border-bottom:1px solid var(--line2)}
+.matchsum{display:flex;gap:7px;flex-wrap:wrap}
+.msum{border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:12px;background:#fff;cursor:pointer}
+.msum.on{border-color:var(--blue);background:var(--blue-bg)}
+.msum b{font-family:var(--mono)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;padding:14px;max-height:560px;overflow:auto}
+.jcard{border:1px solid var(--line);border-radius:var(--r);background:#fff;overflow:hidden}
+.jcard .jch{padding:8px 12px;background:#F7F9FD;border-bottom:1px solid var(--line2);display:flex;gap:8px;align-items:center;font-family:var(--mono);font-size:12px}
+.jcard .rowno{color:var(--muted);font-size:10.5px}
+.seg{border-left:3px solid var(--line);margin:9px 10px;padding:2px 9px}
+.seg.b-blue{border-color:var(--blue)} .seg.b-teal{border-color:var(--teal)} .seg.b-violet{border-color:var(--violet)} .seg.b-orange{border-color:var(--orange)}
+.seg h6{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;margin-bottom:3px;display:flex;gap:7px;align-items:center}
+.seg .kv{font-family:var(--mono);font-size:11.5px}
+.nomatch{display:inline-flex;gap:6px;align-items:center;border:1.5px dashed var(--bad);color:var(--bad);background:var(--bad-bg);border-radius:7px;padding:3px 9px;font-size:11.5px}
+.keychip{background:var(--ok-bg);color:var(--ok);border-radius:5px;padding:0 6px;font-size:10.5px;font-family:var(--mono)}
+
+/* ---------- json tree ---------- */
+.jtree{font-family:var(--mono);font-size:11.5px;line-height:1.65}
+.jtree details{padding-left:14px}
+.jtree summary{cursor:pointer;list-style:none;user-select:none}
+.jtree summary::before{content:'▸';display:inline-block;width:12px;color:#8DA0C2;transition:transform .1s}
+.jtree details[open]>summary::before{transform:rotate(90deg)}
+.jk{color:#1D4FBB} .js{color:#B03A2E} .jn{color:#0B7A57} .jb{color:#8E44AD} .jz{color:#8895AA}
+
+/* ---------- drawer ---------- */
+#drawer{position:fixed;right:0;top:0;bottom:0;width:min(480px,92vw);background:#fff;border-left:1px solid var(--line);box-shadow:-12px 0 30px rgba(16,24,40,.12);z-index:60;transform:translateX(105%);transition:transform .18s ease;display:flex;flex-direction:column}
+#drawer.open{transform:none}
+#drawer .dh{display:flex;align-items:center;gap:9px;padding:13px 16px;border-bottom:1px solid var(--line2)}
+#drawer .dh .x{margin-left:auto;border:0;background:transparent;font-size:17px;color:var(--muted);border-radius:7px;padding:2px 8px}
+#drawer .dh .x:hover{background:var(--line2)}
+#drawer .db{overflow:auto;padding:14px 16px;flex:1}
+
+/* ---------- toast ---------- */
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(12px);background:#14264A;color:#EAF0FB;border-radius:9px;padding:9px 17px;font-size:13px;opacity:0;pointer-events:none;transition:.18s;z-index:80;box-shadow:0 8px 22px rgba(16,24,40,.3)}
+#toast.show{opacity:1;transform:translateX(-50%)}
+
+/* ---------- skills tab ---------- */
+.skgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(430px,1fr));gap:14px}
+@media(max-width:960px){.skgrid{grid-template-columns:1fr}}
+.skill{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+.skill .sh{display:flex;align-items:center;gap:9px;padding:11px 14px;border-bottom:1px solid var(--line2)}
+.skill .sh .no{font-family:var(--mono);font-size:11px;background:var(--blue-bg);color:var(--blue);border-radius:6px;padding:2px 7px;font-weight:700}
+.skill .sh h4{font-size:13.5px}
+.skill .sh .cp{margin-left:auto}
+.skill .note{padding:9px 14px 0;font-size:12.5px;color:var(--muted)}
+.skill pre{margin:10px 14px 14px;background:#0E1B33;color:#D9E4F5;border-radius:9px;padding:13px 15px;overflow:auto;font-family:var(--mono);font-size:11.5px;line-height:1.6;max-height:280px}
+
+/* ---------- byo tab ---------- */
+.inputcard{border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px;background:#fff;overflow:hidden}
+.inputcard .ih{display:flex;gap:8px;align-items:center;padding:8px 11px;border-bottom:1px solid var(--line2);flex-wrap:wrap}
+.inputcard .ih input.nm{border:1px solid var(--line);border-radius:7px;padding:5px 9px;font-family:var(--mono);font-size:12px;font-weight:600;width:150px}
+.inputcard textarea{width:100%;border:0;padding:10px 12px;font-family:var(--mono);font-size:11.5px;min-height:110px;resize:vertical;outline:none;background:#FBFCFE}
+.inputcard .ift{display:flex;gap:8px;align-items:center;padding:7px 11px;border-top:1px solid var(--line2);font-size:12px;flex-wrap:wrap}
+.spin{width:13px;height:13px;border:2px solid var(--blue-line);border-top-color:var(--blue);border-radius:50%;display:inline-block;animation:sp .7s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.pillrad{display:flex;gap:6px;align-items:center;font-size:12px}
+.pillrad label{border:1px solid var(--line);border-radius:7px;padding:3px 9px;cursor:pointer}
+.pillrad input{display:none}
+.pillrad input:checked+span{color:var(--blue);font-weight:700}
+.pillrad label:has(input:checked){border-color:var(--blue);background:var(--blue-bg)}
+/* ---------- fx calculated columns ---------- */
+:root{--fx:#B3268C;--fx-bg:#FCEFF8;--fx-line:#F3CBE6}
+.c-fx{border-left:3px solid var(--fx)} .h-fx{box-shadow:inset 0 -2px 0 var(--fx)} .t-fx{color:var(--fx)}
+.a-fx{background:var(--fx-bg);color:var(--fx);border:1px solid var(--fx-line)}
+.fxbar{border:1.5px dashed var(--fx-line);background:var(--fx-bg);border-radius:9px;padding:9px 11px;margin:4px 0 10px}
+.fxbar h5{font-size:10.5px;color:var(--fx);text-transform:uppercase;letter-spacing:.6px;margin-bottom:7px}
+.fxbar .chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.fxbar .chip{margin-bottom:0}
+.fxfn{border:1px solid var(--fx-line);background:#fff;color:var(--fx);border-radius:7px;padding:3px 9px;font-family:var(--mono);font-size:11.5px;font-weight:700}
+.fxfn:hover{background:var(--fx);border-color:var(--fx);color:#fff}
+.chip.colchip{background:#fff;border-color:var(--fx-line)}
+.prim{font-size:11.5px;color:var(--muted);display:inline-flex;gap:5px;align-items:center;border:1px solid var(--line);border-radius:7px;padding:3px 9px;cursor:pointer}
+.prim:has(input:checked){border-color:var(--blue);background:var(--blue-bg);color:var(--blue);font-weight:700}
+/* ---------- workspace / tables ---------- */
+.wsbar{display:grid;grid-template-columns:230px 1fr;gap:12px;align-items:start}
+@media(max-width:820px){.wsbar{grid-template-columns:1fr}}
+.wsbar input.wname{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-weight:700;width:100%;font-family:var(--mono);font-size:13px}
+.wsbar textarea.wdesc{border:1px solid var(--line);border-radius:8px;padding:7px 10px;width:100%;resize:vertical;min-height:40px;font-size:12.5px;font-family:var(--sans)}
+.wsactions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px;align-items:center}
+.wsactions select{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px;background:#fff;max-width:170px}
+.ttabs{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:13px}
+.ttab{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 11px;cursor:pointer;font-weight:600;font-size:12.5px;box-shadow:var(--shadow)}
+.ttab:hover{border-color:#9FB4D8}
+.ttab.on{background:#14264A;border-color:#14264A;color:#fff}
+.ttab .cnt{font-family:var(--mono);font-size:10.5px;background:var(--line2);color:var(--muted);border-radius:5px;padding:0 5px}
+.ttab.on .cnt{background:rgba(159,192,255,.25);color:#9FC0FF}
+.ttab input.tx{border:0;background:transparent;color:inherit;font:inherit;font-weight:600;width:96px;outline:none;border-bottom:1px dashed rgba(255,255,255,.4)}
+.ttab .del{border:0;background:transparent;color:inherit;opacity:.55;cursor:pointer;font-size:12px;padding:0 2px}
+.ttab .del:hover{opacity:1}
+.palfilter{width:100%;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;margin-bottom:9px;font-family:var(--mono);outline:none}
+.palfilter:focus{border-color:var(--blue)}
+.mvbtns{display:flex;flex-direction:column;gap:1px}
+.mvbtns button{border:0;background:transparent;color:#AAB7CC;font-size:8.5px;line-height:1;padding:2px 3px;cursor:pointer;border-radius:4px}
+.mvbtns button:hover{background:var(--line2);color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="hd-top">
+    <div class="logo"><span class="fm">{}→▦</span>Data Schema Studio</div>
+    <div class="hd-sub">config-driven flattening · unwind → join → map → tabular · schema-contract break detection</div>
+  </div>
+  <nav class="tabs">
+    <button data-tab="demo" class="active"><span class="n">1</span>Pipeline demo</button>
+    <button data-tab="skills"><span class="n">2</span>Skills</button>
+    <button data-tab="byo"><span class="n">3</span>Workspace · your JSON</button>
+  </nav>
+</header>
+<main>
+
+<!-- ============ TAB 1 : DEMO ============ -->
+<section id="tab-demo" class="tabpanel active">
+  <div class="pipe-strip" id="d-strip"></div>
+  <div class="ws-grid">
+    <aside>
+      <div class="card">
+        <h3>Sources <span class="hint" style="margin-left:auto;text-transform:none;letter-spacing:0">click to inspect</span></h3>
+        <div class="bd" id="d-sources"></div>
+      </div>
+      <div class="card" id="d-verscard">
+        <h3>Upstream schema contract</h3>
+        <div class="bd">
+          <div class="vers" id="d-versions"></div>
+          <div class="vlabel" id="d-verslabel"></div>
+          <div class="diff" id="d-diff"></div>
+        </div>
+      </div>
+    </aside>
+    <div>
+      <div class="card" id="d-sec-unwind">
+        <h3><span class="step">1</span> Unwind — pick row grain</h3>
+        <div class="bd" id="d-unwind"></div>
+      </div>
+      <div class="card" id="d-sec-join">
+        <h3><span class="step">2</span> Join — drag a key from each side <span id="d-addjoinwrap" style="margin-left:auto"></span></h3>
+        <div class="bd" id="d-joins"></div>
+      </div>
+      <div class="card" id="d-sec-map">
+        <h3><span class="step">3</span> Map — drag fields into columns</h3>
+        <div class="bd" id="d-mappings"></div>
+      </div>
+    </div>
+    <aside>
+      <div class="card">
+        <h3>Field palette <span class="hint" style="margin-left:auto;text-transform:none;letter-spacing:0">drag, or tap → tap a slot</span></h3>
+        <div class="fields-scroll" id="d-fields"></div>
+      </div>
+    </aside>
+  </div>
+  <div class="card out-card" id="d-sec-output">
+    <h3><span class="step">4</span> Output</h3>
+    <div class="bd">
+      <div class="outbar">
+        <div class="viewtog" id="d-viewtog">
+          <button data-v="table" class="on">Table</button>
+          <button data-v="cards">Joined view</button>
+        </div>
+        <span class="hint" id="d-outmeta"></span>
+        <span style="flex:1"></span>
+        <button class="btn" id="d-imp-map">⬆ Import mapping</button><button class="btn" id="d-exp-map">Export mapping + joins</button>
+        <button class="btn" id="d-exp-schema">Export schema analysis</button>
+        <button class="btn pri" id="d-exp-csv">Export CSV</button>
+      </div>
+      <div id="d-output"></div>
+    </div>
+  </div>
+</section>
+<!-- ============ TAB 2 : SKILLS ============ -->
+<section id="tab-skills" class="tabpanel">
+  <p class="hint" style="margin-bottom:12px">Each card is a copy-ready building block of the pipeline. Copy buttons grab the code verbatim.</p>
+  <div class="skgrid">
+
+  <div class="skill"><div class="sh"><span class="no">S1</span><h4>Schema inference (path projection)</h4><button class="btn cp">Copy</button></div>
+  <div class="note">Walk the JSON once; every path gets a type set + occurrence count. Arrays project as <span class="mono">[]</span>. This IS the schema contract you diff against.</div>
+<pre>function inferPaths(root){
+  const paths = new Map();
+  const ty = v =&gt; v===null ? 'null' : Array.isArray(v) ? 'array' : typeof v;
+  (function walk(v, p){
+    const t = ty(v);
+    let e = paths.get(p);
+    if(!e){ e = {types:new Set(), count:0}; paths.set(p, e); }
+    e.types.add(t); e.count++;
+    if(t === 'object'){ for(const k of Object.keys(v)) walk(v[k], p + '.' + k); }
+    else if(t === 'array'){ v.slice(0,200).forEach(x =&gt; walk(x, p + '[]')); }
+  })(root, '$');
+  return paths;   // e.g. '$.underlyings[].name' -&gt; {types:{string}, count:2}
+}</pre></div>
+
+  <div class="skill"><div class="sh"><span class="no">S2</span><h4>Path DSL + evaluator</h4><button class="btn cp">Copy</button></div>
+  <div class="note"><span class="mono">$.a.b</span> from root · <span class="mono">~.x</span> relative to the unwound element · <span class="mono">[]</span> fan across an array · <span class="mono">[$i]</span> index-align with the unwind row (the refPrice zip trick) · <span class="mono">[0]</span> literal index.</div>
+<pre>function parsePath(p){
+  const mode = p.startsWith('~') ? 'rel' : 'root';
+  const body = p.replace(/^~\.?|^\$\.?/, '');
+  const segs = []; const re = /([^.\[\]]+)|\[(\$i|\d*)\]/g; let m;
+  while((m = re.exec(body))){
+    if(m[1] !== undefined) segs.push({t:'k', k:m[1]});
+    else if(m[2] === '$i') segs.push({t:'i'});
+    else if(m[2] === '')   segs.push({t:'w'});
+    else                   segs.push({t:'n', n:+m[2]});
+  }
+  return {mode, segs};
+}
+function evalPath(ctx, p){          // ctx = {root, item, index}
+  const {mode, segs} = parsePath(p);
+  let cur = [mode === 'rel' ? ctx.item : ctx.root];
+  for(const s of segs){
+    const next = [];
+    for(const v of cur){
+      if(v == null) continue;
+      if(s.t === 'k'){ if(typeof v === 'object' &amp;&amp; !Array.isArray(v)) next.push(v[s.k]); }
+      else if(Array.isArray(v)){
+        if(s.t === 'n') next.push(v[s.n]);
+        else if(s.t === 'i') next.push(v[ctx.index]);   // zip by unwind index
+        else next.push(...v);                            // wildcard fan-out
+      }
+    }
+    cur = next.filter(x =&gt; x !== undefined);
+  }
+  return cur;   // always an array of matches
+}</pre></div>
+
+  <div class="skill"><div class="sh"><span class="no">S3</span><h4>Unwind (explode to row grain)</h4><button class="btn cp">Copy</button></div>
+  <div class="note">One row per element of the chosen array. Keeps root + element + index so both <span class="mono">$.</span> and <span class="mono">~.</span> paths resolve later. Handles nested unwinds like <span class="mono">$.legs[].fixings[]</span> via wildcard expansion of the container path.</div>
+<pre>function unwindRows(root, path){
+  if(!path) return [{root, item:root, index:0}];        // no unwind: 1 row
+  if(!path.endsWith('[]')) return null;                  // invalid grain
+  const containerPath = path.slice(0, -2);
+  const containers = evalPath({root, item:root, index:0},
+      containerPath === '$' ? '$' : containerPath).filter(Array.isArray);
+  const rows = [];
+  for(const arr of containers)
+    arr.forEach((item, i) =&gt; rows.push({root, item, index:i}));
+  return rows;
+}</pre></div>
+
+  <div class="skill"><div class="sh"><span class="no">S4</span><h4>Nested-path joins: normalize, then equi-join</h4><button class="btn cp">Copy</button></div>
+  <div class="note">You never join "on a nested path". A key under an array is a set, not a value — ambiguous. Standard move: unwind EACH side to the grain where the key is scalar, then hash-join on scalars. Fan-out (1→N) multiplies rows, which is correct relational semantics.</div>
+<pre>function leftJoin(leftRows, leftRoot, leftKey, rightSrc, join){
+  // 1. normalize the right side to its own grain
+  const rrows = unwindRows(rightSrc, join.unwind) || [];
+  // 2. hash the right side on its (now scalar) key
+  const idx = new Map();
+  for(const rr of rrows){
+    const k = evalPath({root:rightSrc, item:rr.item, index:rr.index},
+                       join.rightKey)[0];
+    if(k === undefined) continue;
+    const kk = String(k);
+    if(!idx.has(kk)) idx.set(kk, []);
+    idx.get(kk).push(rr);
+  }
+  // 3. probe with the left key; fan out on multi-match
+  const out = [];
+  for(const row of leftRows){
+    const k = evalPath({root:leftRoot, item:row.item, index:row.index},
+                       leftKey)[0];
+    const hits = k !== undefined ? (idx.get(String(k)) || []) : [];
+    if(hits.length) for(const h of hits) out.push({...row, ['j_'+join.alias]:h});
+    else out.push({...row, ['j_'+join.alias]:null});    // left join: keep row
+  }
+  return out;
+}
+// Rule of thumb: if a join-key path still contains [] after applying the
+// side's unwind, the config is invalid -&gt; force the user to extend the unwind.</pre></div>
+
+  <div class="skill"><div class="sh"><span class="no">S5</span><h4>Contract break detection</h4><button class="btn cp">Copy</button></div>
+  <div class="note">Normalize every config path (unwind, join keys, mappings) to schema form — <span class="mono">~.</span> expands to the unwind base, indexes collapse to <span class="mono">[]</span> — then check it against the active schema version. Missing = breaking; leaf type drift = warning.</div>
+<pre>function toSchemaPath(path, unwindBase){
+  let p = path.startsWith('~')
+    ? (unwindBase === '$' ? '$' : unwindBase) + path.slice(1)
+    : path;
+  return p.replace(/\[\$i\]/g,'[]').replace(/\[\d+\]/g,'[]');
+}
+function pathStatus(schema, path, unwindBase, expectedType){
+  const sp = toSchemaPath(path, unwindBase);
+  const e  = schema.get(sp);
+  if(!e) return {level:'break', msg:'path missing: ' + sp};
+  const t = [...e.types].filter(x =&gt; x!=='object' &amp;&amp; x!=='array').join('|')
+            || [...e.types].join('|');
+  if(expectedType &amp;&amp; t !== expectedType)
+    return {level:'warn', msg:'type drift: expected '+expectedType+', got '+t};
+  return {level:'ok', msg:t};
+}
+function diffSchemas(oldS, newS){
+  const added=[], removed=[], changed=[];
+  for(const [p,e] of newS){
+    if(!oldS.has(p)) added.push(p);
+    else { const a=[...oldS.get(p).types].join('|'), b=[...e.types].join('|');
+           if(a!==b) changed.push({p, from:a, to:b}); }
+  }
+  for(const p of oldS.keys()) if(!newS.has(p)) removed.push(p);
+  return {added, removed, changed};
+}</pre></div>
+
+  <div class="skill"><div class="sh"><span class="no">S6</span><h4>Async schema inference (Web Worker)</h4><button class="btn cp">Copy</button></div>
+  <div class="note">Parse + walk off the main thread so a 50MB paste never freezes the UI. Worker built from a Blob — no separate file needed.</div>
+<pre>const workerSrc = `self.onmessage = function(e){
+  try{
+    var v = JSON.parse(e.data.text), seen = {};
+    var ty = function(x){ return x===null?'null':Array.isArray(x)?'array':typeof x; };
+    (function walk(v,p){
+      var t = ty(v), s = seen[p] || (seen[p] = {types:{},count:0});
+      s.types[t] = 1; s.count++;
+      if(t==='object'){ for(var k in v) walk(v[k], p+'.'+k); }
+      else if(t==='array'){ for(var i=0;i&lt;Math.min(v.length,200);i++) walk(v[i], p+'[]'); }
+    })(v, '$');
+    var paths = Object.keys(seen).map(function(p){
+      return {path:p, types:Object.keys(seen[p].types), count:seen[p].count};
+    });
+    self.postMessage({id:e.data.id, ok:true, paths:paths});
+  }catch(err){ self.postMessage({id:e.data.id, ok:false, error:String(err.message||err)}); }
+};`;
+const worker = new Worker(URL.createObjectURL(
+  new Blob([workerSrc], {type:'application/javascript'})));
+worker.postMessage({id:1, text: rawJsonString});
+worker.onmessage = e =&gt; render(e.data);   // UI thread stays responsive</pre></div>
+
+  <div class="skill"><div class="sh"><span class="no">S7</span><h4>CSV export (RFC 4180-safe)</h4><button class="btn cp">Copy</button></div>
+  <div class="note">Quote-escape everything; download via Blob URL. Same helper exports mapping/join/schema configs as JSON.</div>
+<pre>function toCsv(columns, rows){
+  const esc = v =&gt; '"' + String(v ?? '').replace(/"/g,'""') + '"';
+  return [columns.map(esc).join(',')]
+    .concat(rows.map(r =&gt; r.map(esc).join(',')))
+    .join('\r\n');
+}
+function download(name, text, mime){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type:mime||'text/plain'}));
+  a.download = name; a.click();
+  setTimeout(() =&gt; URL.revokeObjectURL(a.href), 500);
+}</pre></div>
+
+  <div class="skill"><div class="sh"><span class="no">S8</span><h4>What prod actually uses (not pandas)</h4><button class="btn cp">Copy</button></div>
+  <div class="note">The demo's config object is deliberately shaped like a declarative transform spec — the thing you'd version-control and diff in CI.</div>
+<pre># Industry-standard equivalents of this pipeline
+#
+# Transform layer (declarative, config-driven, versioned):
+#   - JOLT spec (JVM shops / banks)      shift + cardinality ops on JSON
+#   - dbt + warehouse-native flatten:    Snowflake LATERAL FLATTEN,
+#                                        BigQuery UNNEST, DuckDB UNNEST
+#   - Spark: explode() / posexplode()    posexplode = the [$i] zip trick
+#   - jq / JMESPath / JSONata            embedded expression engines
+#
+# Contract layer:
+#   - JSON Schema / Avro / Protobuf published by upstream
+#   - Schema Registry (Confluent) enforcing BACKWARD/FORWARD
+#     compatibility at publish time  -&gt; breaks blocked at the source
+#   - CI job: diff new contract vs mapping config (what Tab 1 simulates)
+#     and fail the upstream PR, not your nightly batch
+#
+# The mapping config exported here == your "transform spec artifact":
+# { primary, unwind, joins:[{alias, sourceId, unwind, leftKey, rightKey}],
+#   mappings:[{col, from, path, expectedType}] }</pre></div>
+
+  <div class="skill"><div class="sh"><span class="no">S9</span><h4>fx engine: Excel-style calculated columns</h4><button class="btn cp">Copy</button></div>
+  <div class="note">Tokenize → recursive-descent parse → AST eval per row. Handles <span class="mono">+ − × ÷ %</span>, nested brackets, unary minus, and variadic functions. <span class="mono">[col]</span> refs read the already-materialized output row, so fx never touches raw JSON — mapping stays the single source of truth.</div>
+<pre>// grammar: expr := term (('+'|'-') term)*
+//          term := unary (('*'|'/'|'%') unary)*
+//          unary := '-' unary | primary
+//          primary := number | [colRef] | fn(expr, ...) | '(' expr ')'
+function fxParse(src){
+  const toks = fxTokenize(src); let p = 0;
+  const peek = () =&gt; toks[p];
+  const eat = t =&gt; { if(!toks[p] || toks[p].t !== t) throw new Error('expected '+t); return toks[p++]; };
+  function expr(){ let n = term();
+    while(peek() &amp;&amp; (peek().t==='+'||peek().t==='-')){ const op=toks[p++].t; n={t:'bin',op,l:n,r:term()}; }
+    return n; }
+  function term(){ let n = unary();
+    while(peek() &amp;&amp; (peek().t==='*'||peek().t==='/'||peek().t==='%')){ const op=toks[p++].t; n={t:'bin',op,l:n,r:unary()}; }
+    return n; }
+  function unary(){ if(peek() &amp;&amp; peek().t==='-'){ p++; return {t:'neg',v:unary()}; } return primary(); }
+  function primary(){
+    const tk = peek(); if(!tk) throw new Error('unexpected end');
+    if(tk.t==='num'){ p++; return {t:'num',v:tk.v}; }
+    if(tk.t==='ref'){ p++; return {t:'ref',v:tk.v}; }
+    if(tk.t==='fn'){ p++; eat('('); const args=[];
+      if(peek() &amp;&amp; peek().t!==')'){ args.push(expr()); while(peek() &amp;&amp; peek().t===','){ p++; args.push(expr()); } }
+      eat(')'); return {t:'fn',v:tk.v,args}; }
+    if(tk.t==='('){ p++; const n=expr(); eat(')'); return n; }
+    throw new Error('unexpected token'); }
+  const n = expr();
+  if(p !== toks.length) throw new Error('trailing input');
+  return n;
+}
+const FX_FNS = {
+  sum:a=&gt;a.reduce((x,y)=&gt;x+y,0), avg:a=&gt;a.length?a.reduce((x,y)=&gt;x+y,0)/a.length:NaN,
+  min:a=&gt;Math.min(...a), max:a=&gt;Math.max(...a), abs:a=&gt;Math.abs(a[0]),
+  round:a=&gt;{const f=Math.pow(10,a[1]||0);return Math.round(a[0]*f)/f;},
+  pow:a=&gt;Math.pow(a[0],a[1]), sqrt:a=&gt;Math.sqrt(a[0])
+};
+function fxEval(n, env){          // env = { colName: cellValue }
+  switch(n.t){
+    case 'num': return n.v;
+    case 'ref': { const x = parseFloat(env[n.v]); return isNaN(x) ? NaN : x; }
+    case 'neg': return -fxEval(n.v, env);
+    case 'bin': { const l=fxEval(n.l,env), r=fxEval(n.r,env);
+      return n.op==='+'?l+r : n.op==='-'?l-r : n.op==='*'?l*r
+           : n.op==='/'?(r===0?NaN:l/r) : l%r; }
+    case 'fn': return FX_FNS[n.v](n.args.map(a=&gt;fxEval(a,env)));
+  }
+}
+// Validation = parse once + check every [ref] resolves to a column
+// defined ABOVE this one (left-to-right evaluation, no cycles possible).</pre></div>
+
+  </div>
+</section>
+
+<!-- ============ TAB 3 : BYO ============ -->
+<section id="tab-byo" class="tabpanel">
+  <div class="card">
+    <h3>Workspace</h3>
+    <div class="bd">
+      <div class="wsbar">
+        <div>
+          <input class="wname" id="b-wsname" value="my-workspace" placeholder="workspace name">
+          <div class="wsactions">
+            <button class="btn" id="b-ws-save" title="Save this workspace to browser localStorage">💾 Save local</button>
+            <select id="b-ws-saved"><option value="">load saved…</option></select>
+            <button class="btn" id="b-ws-del" title="Delete the saved workspace matching the current name">🗑</button>
+          </div>
+        </div>
+        <div>
+          <textarea class="wdesc" id="b-wsdesc" placeholder="workspace description — what these datasets and tables are for"></textarea>
+          <div class="wsactions">
+            <button class="btn pri" id="b-ws-export">⬇ Export workspace</button>
+            <button class="btn" id="b-ws-import">⬆ Import workspace</button>
+            <button class="btn" id="b-ws-importdata">＋ Import data file(s)</button>
+            <span class="hint" id="b-ls-note"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pipe-strip" id="b-strip"></div>
+  <div class="ttabs" id="b-tables"></div>
+  <div class="ws-grid">
+    <aside>
+      <div class="card">
+        <h3>Datasets <button class="btn" id="b-addinput" style="margin-left:auto;text-transform:none;letter-spacing:0">+ Add dataset</button></h3>
+        <div class="bd">
+          <p class="hint" style="margin-bottom:9px">Shared by every table in this workspace. Paste JSON (or import .json files above), then “Infer schema” — projection runs off-thread. Each table picks its own primary dataset in step 1.</p>
+          <div id="b-inputs"></div>
+        </div>
+      </div>
+    </aside>
+    <div>
+      <div class="card"><h3><span class="step">1</span> Unwind</h3><div class="bd" id="b-unwind"></div></div>
+      <div class="card"><h3><span class="step">2</span> Join <span id="b-addjoinwrap" style="margin-left:auto"></span></h3><div class="bd" id="b-joins"></div></div>
+      <div class="card"><h3><span class="step">3</span> Map</h3><div class="bd" id="b-mappings"></div></div>
+    </div>
+    <aside>
+      <div class="card">
+        <h3>Field palette</h3>
+        <div class="fields-scroll" id="b-fields"></div>
+      </div>
+    </aside>
+  </div>
+  <div class="card out-card">
+    <h3><span class="step">4</span> Output</h3>
+    <div class="bd">
+      <div class="outbar">
+        <div class="viewtog" id="b-viewtog">
+          <button data-v="table" class="on">Table</button>
+          <button data-v="cards">Joined view</button>
+        </div>
+        <span class="hint" id="b-outmeta"></span>
+        <span style="flex:1"></span>
+        <button class="btn" id="b-imp-map">⬆ Import mapping</button><button class="btn" id="b-exp-map">Export mapping + joins</button>
+        <button class="btn" id="b-exp-schema">Export schema analysis</button>
+        <button class="btn pri" id="b-exp-csv">Export CSV</button>
+      </div>
+      <div id="b-output"></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<input type="file" id="filepick" accept=".json,application/json" hidden>
+<div id="drawer"><div class="dh"><b id="drawer-title"></b><button class="x" id="drawer-x">✕</button></div><div class="db jtree" id="drawer-body"></div></div>
+<div id="toast"></div>
+<script>
+/* ===================== utils ===================== */
+const $=(s,el=document)=>el.querySelector(s);
+const $$=(s,el=document)=>[...el.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const typeOf=v=>v===null?'null':Array.isArray(v)?'array':typeof v;
+const JC=['teal','violet','orange'];
+let toastT=null;
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2400);}
+function download(name,text,mime){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime||'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);}
+function copyText(txt){ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(()=>toast('Copied to clipboard'),()=>toast('Copy failed'));} else {toast('Clipboard unavailable');} }
+
+/* ===================== engine ===================== */
+function inferPaths(root){
+  const paths=new Map();
+  (function walk(v,p){
+    const t=typeOf(v);
+    let e=paths.get(p); if(!e){e={types:new Set(),count:0};paths.set(p,e);}
+    e.types.add(t); e.count++;
+    if(t==='object'){for(const k of Object.keys(v))walk(v[k],p+'.'+k);}
+    else if(t==='array'){v.slice(0,200).forEach(x=>walk(x,p+'[]'));}
+  })(root,'$');
+  return paths;
+}
+function leafType(e){const l=[...e.types].filter(t=>t!=='object'&&t!=='array');return (l.length?l:[...e.types]).join('|');}
+function parsePath(p){
+  const mode=p.startsWith('~')?'rel':'root';
+  const body=p.replace(/^~\.?|^\$\.?/,'');
+  const segs=[];const re=/([^.\[\]]+)|\[(\$i|\d*)\]/g;let m;
+  while((m=re.exec(body))){
+    if(m[1]!==undefined)segs.push({t:'k',k:m[1]});
+    else if(m[2]==='$i')segs.push({t:'i'});
+    else if(m[2]==='')segs.push({t:'w'});
+    else segs.push({t:'n',n:+m[2]});
+  }
+  return {mode,segs};
+}
+function evalPath(ctx,p){
+  if(!p)return[];
+  let parsed;try{parsed=parsePath(p);}catch(e){return[];}
+  let cur=[parsed.mode==='rel'?ctx.item:ctx.root];
+  for(const s of parsed.segs){
+    const next=[];
+    for(const v of cur){
+      if(v==null)continue;
+      if(s.t==='k'){if(typeof v==='object'&&!Array.isArray(v))next.push(v[s.k]);}
+      else if(Array.isArray(v)){
+        if(s.t==='n')next.push(v[s.n]);
+        else if(s.t==='i')next.push(v[ctx.index]);
+        else next.push(...v);
+      }
+    }
+    cur=next.filter(x=>x!==undefined);
+  }
+  return cur;
+}
+function one(ctx,p){const r=evalPath(ctx,p);return r.length?r[0]:undefined;}
+function fmt(v){return (v!==null&&typeof v==='object')?JSON.stringify(v):String(v);}
+function cellVal(ctx,p){const r=evalPath(ctx,p);if(!r.length)return '';return r.length===1?fmt(r[0]):r.map(fmt).join(' | ');}
+function unwindRows(root,path){
+  if(!path)return[{root,item:root,index:0}];
+  if(!path.endsWith('[]'))return null;
+  const cp=path.slice(0,-2);
+  const containers=evalPath({root,item:root,index:0},cp===''?'$':cp).filter(Array.isArray);
+  const rows=[];
+  for(const arr of containers)arr.forEach((item,i)=>rows.push({root,item,index:i}));
+  return rows;
+}
+function toSchemaPath(path,base){
+  let p=path;
+  if(p.startsWith('~'))p=(base&&base!=='$'?base:'$')+p.slice(1);
+  return p.replace(/\[\$i\]/g,'[]').replace(/\[\d+\]/g,'[]');
+}
+function relify(schemaPath,base){
+  if(base&&base!=='$'&&(schemaPath===base||schemaPath.startsWith(base+'.')||schemaPath.startsWith(base+'['))){
+    return '~'+schemaPath.slice(base.length);
+  }
+  return schemaPath;
+}
+function lastSeg(path){const m=path.match(/([^.\[\]]+)(\[\])*$/);return m?m[1]:'col';}
+function crossesArray(path){ // path AFTER relify: any remaining [] means key crosses an un-unwound array
+  return /\[\]/.test(path);
+}
+function pathStatus(ws,from,path,expectedType){
+  if(!path)return{level:'bad',msg:'empty path'};
+  let srcId,base='$';
+  if(from==='primary'){srcId=ws.primaryId;base=ws.config.unwind||'$';}
+  else{const j=ws.config.joins.find(x=>x.alias===from);if(!j)return{level:'bad',msg:'unknown join alias '+from};srcId=j.sourceId;base=j.unwind||'$';}
+  const sch=ws.schemas[srcId];
+  if(!sch)return{level:'bad',msg:'source has no schema yet'};
+  const sp=toSchemaPath(path,base);
+  const e=sch.get(sp);
+  if(!e)return{level:'bad',msg:'breaking — path missing in schema: '+sp};
+  const t=leafType(e);
+  if(expectedType&&t!==expectedType)return{level:'warn',msg:'type drift: expected '+expectedType+', now '+t};
+  return{level:'ok',msg:t};
+}
+function diffSchemas(a,b){
+  const added=[],removed=[],changed=[];
+  for(const [p,e] of b){
+    if(!a.has(p))added.push(p);
+    else{const t1=[...a.get(p).types].sort().join('|'),t2=[...e.types].sort().join('|');if(t1!==t2)changed.push({p,from:t1,to:t2});}
+  }
+  for(const p of a.keys())if(!b.has(p))removed.push(p);
+  return{added,removed,changed};
+}
+function runPipeline(ws){
+  const res={rows:[],columns:[],unwound:0,joinStats:[],errors:[]};
+  const primary=ws.sources[ws.primaryId];
+  if(!primary){res.errors.push('No primary source selected');return res;}
+  let base=unwindRows(primary.data,ws.config.unwind);
+  if(base===null){res.errors.push('Unwind path must end with []');base=[];}
+  res.unwound=base.length;
+  let out=base.map(r=>({left:r,joined:{}}));
+  for(const j of ws.config.joins){
+    const st={alias:j.alias,color:j.color,matched:0,total:0,fanout:0,rightRows:0,ready:!!(j.leftKey&&j.rightKey&&ws.sources[j.sourceId])};
+    const src=ws.sources[j.sourceId];
+    if(!src){res.joinStats.push(st);continue;}
+    const rrows=unwindRows(src.data,j.unwind)||[];
+    st.rightRows=rrows.length;
+    const idx=new Map();
+    if(j.rightKey)for(const rr of rrows){
+      const k=one({root:src.data,item:rr.item,index:rr.index},j.rightKey);
+      if(k===undefined)continue;
+      const kk=String(k);
+      if(!idx.has(kk))idx.set(kk,[]);
+      idx.get(kk).push(rr);
+    }
+    const next=[];
+    for(const row of out){
+      st.total++;
+      const k=j.leftKey?one({root:primary.data,item:row.left.item,index:row.left.index},j.leftKey):undefined;
+      const hits=(st.ready&&k!==undefined)?(idx.get(String(k))||[]):[];
+      if(hits.length){
+        st.matched++;st.fanout+=hits.length-1;
+        for(const h of hits)next.push({left:row.left,joined:Object.assign({},row.joined,{[j.alias]:{row:h,key:k}})});
+      }else if(j.type==='inner'&&st.ready){
+        st.dropped=(st.dropped||0)+1;   // inner join: unmatched left rows are filtered out
+      }else next.push({left:row.left,joined:Object.assign({},row.joined,{[j.alias]:{row:null,key:k}})});
+    }
+    out=next;res.joinStats.push(st);
+  }
+  const cols=ws.config.mappings.filter(m=>m.col&&m.path);
+  res.columns=cols;
+  res.rows=out.map(row=>{
+    const env={};
+    const cells=cols.map(m=>{
+      let cell;
+      if(m.from==='calc'){cell=calcCell(ws,m,env);}
+      else if(m.from==='primary'){cell={v:cellVal({root:primary.data,item:row.left.item,index:row.left.index},m.path)};}
+      else{
+        const j=ws.config.joins.find(x=>x.alias===m.from);
+        const jm=row.joined[m.from];
+        if(!j||!jm||!jm.row)cell={v:'',miss:true};
+        else{
+          const srcRoot=ws.sources[j.sourceId]?ws.sources[j.sourceId].data:null;
+          cell={v:cellVal({root:srcRoot,item:jm.row.item,index:jm.row.index},m.path)};
+        }
+      }
+      env[m.col]=cell.v;
+      return cell;
+    });
+    return{row,cells};
+  });
+  return res;
+}
+function toCsv(cols,rows){
+  const e=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  return [cols.map(e).join(',')].concat(rows.map(r=>r.map(e).join(','))).join('\r\n');
+}
+
+/* ===================== demo data ===================== */
+const KIKO_STR={0:{underlyings:['TSLA','MSFT']},1:{refPrice:['212','101']}};
+const VERSIONS={
+  v1:{label:'v1 — baseline (screenshot shape): refPrice as strings',data:{
+    tradeId:'EQD-88121',book:'EQ_EXOTICS',tradeDate:'2026-07-10',
+    underlyings:[{name:'TSLA',currency:'US'},{name:'MSFT',currency:'US'}],
+    KIKOSelect:[{underlyings:['TSLA','MSFT']},{refPrice:['212','101']}]
+  }},
+  v2:{label:'v2 — refPrice becomes numeric (type drift)',data:{
+    tradeId:'EQD-88121',book:'EQ_EXOTICS',tradeDate:'2026-07-10',
+    underlyings:[{name:'TSLA',currency:'US'},{name:'MSFT',currency:'US'}],
+    KIKOSelect:[{underlyings:['TSLA','MSFT']},{refPrice:[212,101]}]
+  }},
+  v3:{label:'v3 — currency renamed to ccy (breaking rename)',data:{
+    tradeId:'EQD-88121',book:'EQ_EXOTICS',tradeDate:'2026-07-10',
+    underlyings:[{name:'TSLA',ccy:'US'},{name:'MSFT',ccy:'US'}],
+    KIKOSelect:[{underlyings:['TSLA','MSFT']},{refPrice:[212,101]}]
+  }},
+  v4:{label:'v4 — underlyings moved under legs[] (structural break)',data:{
+    tradeId:'EQD-88121',book:'EQ_EXOTICS',tradeDate:'2026-07-10',
+    legs:[{legId:1,underlying:{name:'TSLA',ccy:'US'}},{legId:2,underlying:{name:'MSFT',ccy:'US'}}],
+    KIKOSelect:[{underlyings:['TSLA','MSFT']},{refPrice:[212,101]}]
+  }},
+  v5:{label:'v5 — refPx folded into underlyings; KIKOSelect removed',data:{
+    tradeId:'EQD-88121',book:'EQ_EXOTICS',tradeDate:'2026-07-10',
+    underlyings:[{name:'TSLA',ccy:'US',refPx:212.4},{name:'MSFT',ccy:'US',refPx:101.2}]
+  }}
+};
+const SECONDARY=[
+  {id:'marketdata',label:'marketdata.json',data:{asOf:'2026-07-14T15:30:00+08:00',venue:'SGX-DT',quotes:[
+    {ticker:'TSLA',spot:214.3,vol:0.52},{ticker:'MSFT',spot:99.8,vol:0.31},{ticker:'NVDA',spot:812.1,vol:0.61}]}},
+  {id:'risk',label:'risk.json',data:{batch:'EOD_20260713',positions:[
+    {instrument:{symbol:'TSLA',assetClass:'EQ'},greeks:{delta:0.62,vega:1180.5,gamma:0.011}},
+    {instrument:{symbol:'MSFT',assetClass:'EQ'},greeks:{delta:0.41,vega:640.2,gamma:0.008}}]}},
+  {id:'sensi',label:'sensi.json',data:{book:'EQ_EXOTICS',sensitivities:[
+    {und:'TSLA',tenor:'1Y',value:0.031},{und:'TSLA',tenor:'2Y',value:0.048},
+    {und:'MSFT',tenor:'1Y',value:0.017},{und:'MSFT',tenor:'2Y',value:0.026}]}}
+];
+
+/* ===================== workspaces ===================== */
+const state={
+  demo:{
+    prefix:'d-',id:'demo',version:'v1',outputView:'table',cardFilter:'all',selectedChip:null,aliasSeq:2,
+    sources:{},primaryId:'trades',schemas:{},versionSchemas:{},lastRun:null,
+    config:{
+      unwind:'$.underlyings[]',
+      joins:[
+        {alias:'md',sourceId:'marketdata',unwind:'$.quotes[]',leftKey:'~.name',rightKey:'~.ticker',color:'teal'},
+        {alias:'rk',sourceId:'risk',unwind:'$.positions[]',leftKey:'~.name',rightKey:'~.instrument.symbol',color:'violet'}
+      ],
+      mappings:[
+        {col:'name',from:'primary',path:'~.name',expectedType:'string'},
+        {col:'ccy',from:'primary',path:'~.currency',expectedType:'string'},
+        {col:'refPx',from:'primary',path:'$.KIKOSelect[1].refPrice[$i]',expectedType:'string'},
+        {col:'spot',from:'md',path:'~.spot',expectedType:'number'},
+        {col:'delta',from:'rk',path:'~.greeks.delta',expectedType:'number'},
+        {col:'exposure',from:'calc',path:'round([spot]*[delta],2)',expectedType:''},
+        {col:'px_gap_pct',from:'calc',path:'round(([spot]-[refPx])/[refPx]*100,2)',expectedType:''}
+      ]
+    }
+  },
+  byo:{
+    prefix:'b-',id:'byo',outputView:'table',cardFilter:'all',selectedChip:null,aliasSeq:1,inputSeq:0,tableSeq:0,
+    name:'my-workspace',description:'',
+    sources:{},primaryId:null,schemas:{},lastRun:null,inputs:[],tables:[],active:0,
+    config:{unwind:'',joins:[],mappings:[{col:'',from:'primary',path:'',expectedType:''}]}
+  }
+};
+function el(ws,name){return document.getElementById(ws.prefix+name);}
+/* ===================== json tree ===================== */
+function treeHTML(v,depth){
+  depth=depth||0;
+  const t=typeOf(v);
+  if(t==='object'){
+    const keys=Object.keys(v);
+    if(!keys.length)return '<span class="jz">{}</span>';
+    return keys.map(k=>{
+      const cv=v[k],ct=typeOf(cv);
+      if(ct==='object'||ct==='array'){
+        return '<details '+(depth<2?'open':'')+'><summary><span class="jk">'+esc(k)+'</span> <span class="jz">'+(ct==='array'?'['+cv.length+']':'{…}')+'</span></summary>'+treeHTML(cv,depth+1)+'</details>';
+      }
+      return '<div style="padding-left:14px"><span class="jk">'+esc(k)+'</span>: '+leafHTML(cv)+'</div>';
+    }).join('');
+  }
+  if(t==='array'){
+    if(!v.length)return '<span class="jz">[]</span>';
+    return v.map((cv,i)=>{
+      const ct=typeOf(cv);
+      if(ct==='object'||ct==='array'){
+        return '<details '+(depth<2?'open':'')+'><summary><span class="jz">['+i+']</span></summary>'+treeHTML(cv,depth+1)+'</details>';
+      }
+      return '<div style="padding-left:14px"><span class="jz">['+i+']</span> '+leafHTML(cv)+'</div>';
+    }).join('');
+  }
+  return leafHTML(v);
+}
+function leafHTML(v){
+  const t=typeOf(v);
+  if(t==='string')return '<span class="js">"'+esc(v)+'"</span>';
+  if(t==='number')return '<span class="jn">'+v+'</span>';
+  if(t==='boolean')return '<span class="jb">'+v+'</span>';
+  return '<span class="jz">null</span>';
+}
+function openDrawer(title,html){$('#drawer-title').textContent=title;$('#drawer-body').innerHTML=html;$('#drawer').classList.add('open');}
+$('#drawer-x').onclick=()=>$('#drawer').classList.remove('open');
+
+/* ===================== rendering ===================== */
+function sourceColor(ws,srcId){
+  if(srcId===ws.primaryId)return 'blue';
+  const j=ws.config.joins.find(x=>x.sourceId===srcId);
+  return j?j.color:'';
+}
+function aliasColor(ws,from){
+  if(from==='calc')return 'fx';
+  if(from==='primary')return 'blue';
+  const j=ws.config.joins.find(x=>x.alias===from);
+  return j?j.color:'';
+}
+function bdg(st){return '<span class="bdg '+(st.level==='ok'?'ok':st.level==='warn'?'warn':'bad')+'"><span class="b"></span>'+esc(st.msg)+'</span>';}
+
+function renderSources(ws){
+  const host=el(ws,'sources');if(!host)return;
+  host.innerHTML=Object.values(ws.sources).map(s=>{
+    const sch=ws.schemas[s.id];
+    return '<div class="src'+(s.id===ws.primaryId?' primary':'')+'" data-src="'+esc(s.id)+'">'+
+      '<span class="ic">'+(s.id===ws.primaryId?'PRIMARY':'JSON')+'</span>'+
+      '<span class="nm">'+esc(s.label)+'</span>'+
+      '<span class="meta">'+(sch?sch.size+' paths':'—')+'</span></div>';
+  }).join('')||'<p class="hint">No sources yet.</p>';
+  $$('.src',host).forEach(n=>n.onclick=()=>{
+    const s=ws.sources[n.dataset.src];
+    openDrawer(s.label,treeHTML(s.data));
+  });
+}
+function renderFields(ws){
+  const host=el(ws,'fields');if(!host)return;
+  const groups=[];
+  const order=[ws.primaryId,...Object.keys(ws.sources).filter(id=>id!==ws.primaryId)].filter(id=>id&&ws.sources[id]);
+  for(const id of order){
+    const sch=ws.schemas[id];if(!sch)continue;
+    const color=sourceColor(ws,id)||'';
+    const chips=[...sch.entries()].filter(([p])=>p!=='$').map(([p,e])=>{
+      const lt=leafType(e);
+      return '<div class="chip'+(color?' c-'+color:'')+'" draggable="true" data-src="'+esc(id)+'" data-path="'+esc(p)+'" data-type="'+esc(lt)+'"><span class="grip">⋮⋮</span><span>'+esc(p)+'</span><span class="ty">'+esc(lt)+'</span></div>';
+    }).join('');
+    groups.push('<div class="fgroup"><h4><span class="swatch" style="background:var(--'+(color||'muted')+')"></span>'+esc(ws.sources[id].label)+(id===ws.primaryId?' · primary':'')+'</h4>'+chips+'</div>');
+  }
+  host.innerHTML='<input class="palfilter" id="'+ws.prefix+'palfilter" placeholder="filter fields… e.g. price" value="'+esc(ws.fieldFilter||'')+'">'+(groups.join('')||'<p class="hint">Add a JSON dataset and infer its schema — fields appear here.</p>');
+  const applyFilter=()=>{
+    const f=(ws.fieldFilter||'').toLowerCase();
+    $$('.chip',host).forEach(c=>{if(!c.dataset.path)return;c.style.display=(!f||c.dataset.path.toLowerCase().includes(f))?'':'none';});
+  };
+  const pf=$('#'+ws.prefix+'palfilter');
+  if(pf)pf.oninput=e=>{ws.fieldFilter=e.target.value;applyFilter();};
+  applyFilter();
+}
+function renderUnwind(ws){
+  const host=el(ws,'unwind');if(!host)return;
+  const sch=ws.primaryId?ws.schemas[ws.primaryId]:null;
+  let opts='<option value="">(none — whole document = 1 row)</option>';
+  if(sch)for(const [p,e] of sch)if(e.types.has('array'))opts+='<option value="'+esc(p)+'[]"'+(ws.config.unwind===p+'[]'?' selected':'')+'>'+esc(p)+'[]</option>';
+  const st=ws.config.unwind?pathStatus(ws,'primary','~'):(ws.primaryId?{level:'ok',msg:'single row'}:{level:'bad',msg:'no primary source'});
+  const rows=ws.lastRun?ws.lastRun.unwound:0;
+  let prim='';
+  if(ws.id==='byo'){
+    let popts='';
+    for(const id of Object.keys(ws.sources))popts+='<option value="'+esc(id)+'"'+(id===ws.primaryId?' selected':'')+'>'+esc(ws.sources[id].label)+'</option>';
+    prim='<div class="btnrow" style="margin-bottom:9px"><span class="hint">primary dataset</span><select id="'+ws.prefix+'primsel" style="border:1px solid var(--line);border-radius:7px;padding:6px 8px;font-size:12px;background:#fff;font-weight:600">'+(popts||'<option value="">— infer a dataset first —</option>')+'</select></div>';
+  }
+  host.innerHTML=prim+'<div class="btnrow"><select id="'+ws.prefix+'unwindsel" style="border:1px solid var(--line);border-radius:7px;padding:6px 8px;font-family:var(--mono);font-size:12px;background:#fff;max-width:100%">'+opts+'</select>'+bdg(st)+'<span class="hint mono">→ '+rows+' rows</span></div>'+
+  '<p class="hint" style="margin-top:8px">Row grain. Every <span class="mono">~.</span> path in joins and mappings resolves relative to this element; <span class="mono">[$i]</span> zips parallel arrays by this row index.</p>';
+  $('#'+ws.prefix+'unwindsel').onchange=e=>{ws.config.unwind=e.target.value;refresh(ws);};
+  const ps=$('#'+ws.prefix+'primsel');
+  if(ps)ps.onchange=e=>{
+    ws.primaryId=e.target.value||null;
+    const t=activeTable(ws);if(t)t.primaryId=ws.primaryId;
+    ws.config.unwind='';
+    ws.config.joins=ws.config.joins.filter(j=>j.sourceId!==ws.primaryId);
+    refresh(ws);
+    toast('Primary dataset changed — unwind reset');
+  };
+}
+function keyAmbiguity(path){
+  if(path&&crossesArray(path))return '<div style="margin-top:5px">'+bdg({level:'warn',msg:'key crosses an array not covered by unwind — extend the unwind so the key is scalar'})+'</div>';
+  return '';
+}
+function renderJoins(ws){
+  const host=el(ws,'joins');if(!host)return;
+  const addWrap=el(ws,'addjoinwrap');
+  if(addWrap)addWrap.innerHTML='<button class="btn" id="'+ws.prefix+'addjoin" style="text-transform:none;letter-spacing:0">+ Add join</button>';
+  const stats=ws.lastRun?ws.lastRun.joinStats:[];
+  host.innerHTML=ws.config.joins.map((j,i)=>{
+    const src=ws.sources[j.sourceId];
+    const sch=j.sourceId?ws.schemas[j.sourceId]:null;
+    let uopts='<option value="">(none — whole doc)</option>';
+    if(sch)for(const [p,e] of sch)if(e.types.has('array'))uopts+='<option value="'+esc(p)+'[]"'+(j.unwind===p+'[]'?' selected':'')+'>'+esc(p)+'[]</option>';
+    let sopts='';
+    for(const id of Object.keys(ws.sources))if(id!==ws.primaryId)sopts+='<option value="'+esc(id)+'"'+(id===j.sourceId?' selected':'')+'>'+esc(ws.sources[id].label)+'</option>';
+    const st=stats.find(s=>s.alias===j.alias);
+    const pct=st&&st.total?Math.round(100*st.matched/st.total):0;
+    const linked=j.leftKey&&j.rightKey;
+    const lst=j.leftKey?pathStatus(ws,'primary',j.leftKey):null;
+    const rst=j.rightKey?pathStatus(ws,j.alias,j.rightKey):null;
+    return '<div class="join'+(linked?' linked':'')+'" data-ji="'+i+'">'+
+      '<div class="jh"><span class="abadge a-'+j.color+'">'+esc(j.alias)+'</span>'+
+      '<select data-act="jtype" title="Join type"><option value="left"'+(j.type!=='inner'?' selected':'')+'>left join</option><option value="inner"'+(j.type==='inner'?' selected':'')+'>inner join</option></select>'+
+      '<select data-act="jsrc">'+sopts+'</select>'+
+      '<span class="hint">unwound at</span><select data-act="junwind" class="mono">'+uopts+'</select>'+
+      '<button class="x" data-act="jdel" title="Remove join">✕</button></div>'+
+      '<div class="rail">'+
+        '<div class="railside"><label>Left key · <span class="t-blue">'+esc(ws.primaryId||'primary')+'</span> row</label>'+
+          '<input class="dz" data-role="jleft" data-ji="'+i+'" value="'+esc(j.leftKey||'')+'" placeholder="drag a primary field here">'+
+          (lst?'<div style="margin-top:5px">'+bdg(lst)+'</div>':'')+keyAmbiguity(j.leftKey)+'</div>'+
+        '<div class="coupler"><span class="wire"></span><span class="eq">=</span><span class="wire"></span></div>'+
+        '<div class="railside"><label>Right key · <span class="t-'+j.color+'">'+esc(src?src.label:'?')+'</span> row</label>'+
+          '<input class="dz" data-role="jright" data-ji="'+i+'" value="'+esc(j.rightKey||'')+'" placeholder="drag a field from '+esc(src?src.label:'the joined source')+'">'+
+          (rst?'<div style="margin-top:5px">'+bdg(rst)+'</div>':'')+keyAmbiguity(j.rightKey)+'</div>'+
+      '</div>'+
+      '<div class="jstat">'+(st&&st.ready?
+        '<span class="mono">'+st.matched+'/'+st.total+' matched</span><div class="meter"><i style="width:'+pct+'%"></i></div><span class="mono">'+pct+'%</span>'+
+        (st.fanout?'<span class="bdg warn"><span class="b"></span>fan-out +'+st.fanout+' rows (1→N)</span>':'')+
+        (st.dropped?'<span class="bdg warn"><span class="b"></span>inner: '+st.dropped+' unmatched row'+(st.dropped>1?'s':'')+' dropped</span>':'')+
+        '<span class="hint mono">right: '+st.rightRows+' rows</span>':
+        '<span class="hint">Drop both keys to activate this join.</span>')+
+      '</div></div>';
+  }).join('')||'<p class="hint">No joins. Output columns can still come from the primary source.</p>';
+  $$('#'+ws.prefix+'joins [data-act="jtype"]').forEach(s=>s.onchange=e=>{
+    const i=+e.target.closest('.join').dataset.ji;
+    ws.config.joins[i].type=e.target.value;refresh(ws);
+  });
+  $$('#'+ws.prefix+'joins [data-act="jdel"]').forEach(b=>b.onclick=e=>{
+    const i=+e.target.closest('.join').dataset.ji;
+    const alias=ws.config.joins[i].alias;
+    ws.config.joins.splice(i,1);
+    ws.config.mappings.forEach(m=>{if(m.from===alias){m.from='primary';}});
+    refresh(ws);
+  });
+  $$('#'+ws.prefix+'joins [data-act="jsrc"]').forEach(s=>s.onchange=e=>{
+    const i=+e.target.closest('.join').dataset.ji;
+    ws.config.joins[i].sourceId=e.target.value;ws.config.joins[i].unwind='';ws.config.joins[i].rightKey='';
+    refresh(ws);
+  });
+  $$('#'+ws.prefix+'joins [data-act="junwind"]').forEach(s=>s.onchange=e=>{
+    const i=+e.target.closest('.join').dataset.ji;
+    ws.config.joins[i].unwind=e.target.value;refresh(ws);
+  });
+  $$('#'+ws.prefix+'joins input[data-role]').forEach(inp=>{
+    inp.onchange=e=>{
+      const i=+e.target.dataset.ji;
+      if(e.target.dataset.role==='jleft')ws.config.joins[i].leftKey=e.target.value.trim();
+      else ws.config.joins[i].rightKey=e.target.value.trim();
+      refresh(ws);
+    };
+  });
+  const add=$('#'+ws.prefix+'addjoin');
+  if(add)add.onclick=()=>{
+    const free=Object.keys(ws.sources).filter(id=>id!==ws.primaryId);
+    if(!free.length)return toast('Add another JSON source to join first');
+    const j={alias:'j'+(++ws.aliasSeq),type:'left',sourceId:free[0],unwind:'',leftKey:'',rightKey:'',color:JC[(ws.config.joins.length)%JC.length]};
+    ws.config.joins.push(j);refresh(ws);
+    toast('Join "'+j.alias+'" added — drag one key from each side');
+  };
+}
+function renderMappings(ws){
+  const host=el(ws,'mappings');if(!host)return;
+  const fromOpts=m=>{
+    let o='<option value="primary"'+(m.from==='primary'?' selected':'')+'>primary</option>';
+    for(const j of ws.config.joins)o+='<option value="'+esc(j.alias)+'"'+(m.from===j.alias?' selected':'')+'>'+esc(j.alias)+'</option>';
+    o+='<option value="calc"'+(m.from==='calc'?' selected':'')+'>fx</option>';
+    return o;
+  };
+  host.innerHTML=ws.config.mappings.map((m,i)=>{
+    const st=(m.path)?(m.from==='calc'?calcStatus(ws,m):pathStatus(ws,m.from,m.path,m.expectedType)):null;
+    return '<div class="maprow" data-mi="'+i+'">'+
+      '<div class="mvbtns"><button data-act="mup" title="Move up">▲</button><button data-act="mdn" title="Move down">▼</button></div>'+
+      '<input class="col" data-act="mcol" value="'+esc(m.col||'')+'" placeholder="column">'+
+      '<select data-act="mfrom">'+fromOpts(m)+'</select>'+
+      '<input class="dz" data-role="map" data-mi="'+i+'" value="'+esc(m.path||'')+'" placeholder="'+(m.from==='calc'?'formula, e.g. sum([spot],[refPx]) - [delta]*100':'drag a field, or type ~.path / $.path / [$i]')+'">'+
+      '<button class="rm" data-act="mdel" title="Remove">✕</button>'+
+      (st?'<div class="mstat">'+bdg(st)+'</div>':'')+
+    '</div>';
+  }).join('')+fxToolbar(ws)+'<div class="btnrow"><button class="addbtn" id="'+ws.prefix+'addmap" style="flex:1">+ Add column</button><button class="addbtn" id="'+ws.prefix+'addcalc" style="flex:1;border-color:var(--fx-line);color:var(--fx)">+ Add fx column</button></div>';
+  $$('#'+ws.prefix+'mappings [data-act="mcol"]').forEach(inp=>inp.onchange=e=>{const i=+e.target.closest('.maprow').dataset.mi;ws.config.mappings[i].col=e.target.value.trim();refresh(ws);});
+  $$('#'+ws.prefix+'mappings [data-act="mfrom"]').forEach(s=>s.onchange=e=>{const i=+e.target.closest('.maprow').dataset.mi;ws.config.mappings[i].from=e.target.value;refresh(ws);});
+  $$('#'+ws.prefix+'mappings input[data-role="map"]').forEach(inp=>inp.onchange=e=>{const i=+e.target.dataset.mi;ws.config.mappings[i].path=e.target.value.trim();ws.config.mappings[i].expectedType='';refresh(ws);});
+  $$('#'+ws.prefix+'mappings [data-act="mdel"]').forEach(b=>b.onclick=e=>{const i=+e.target.closest('.maprow').dataset.mi;ws.config.mappings.splice(i,1);refresh(ws);});
+  $$('#'+ws.prefix+'mappings [data-act="mup"]').forEach(b=>b.onclick=e=>{const i=+e.target.closest('.maprow').dataset.mi;const m=ws.config.mappings;if(i>0){const t=m[i-1];m[i-1]=m[i];m[i]=t;refresh(ws);}});
+  $$('#'+ws.prefix+'mappings [data-act="mdn"]').forEach(b=>b.onclick=e=>{const i=+e.target.closest('.maprow').dataset.mi;const m=ws.config.mappings;if(i<m.length-1){const t=m[i+1];m[i+1]=m[i];m[i]=t;refresh(ws);}});
+  $('#'+ws.prefix+'addmap').onclick=()=>{ws.config.mappings.push({col:'',from:'primary',path:'',expectedType:''});refresh(ws);};
+  $('#'+ws.prefix+'addcalc').onclick=()=>{ws.config.mappings.push({col:'calc_'+(ws.config.mappings.length+1),from:'calc',path:'',expectedType:''});ws.lastCalcIdx=ws.config.mappings.length-1;refresh(ws);toast('fx column added — drag [column] chips or tap functions below');};
+}
+function renderOutput(ws){
+  const host=el(ws,'output');if(!host)return;
+  const run=ws.lastRun;
+  const meta=el(ws,'outmeta');
+  if(!run||!run.columns.length){
+    host.innerHTML='<p class="hint" style="padding:16px">Map at least one column to see output.</p>';
+    if(meta)meta.textContent='';return;
+  }
+  if(meta)meta.textContent=run.rows.length+' rows × '+run.columns.length+' cols';
+  const tog=el(ws,'viewtog');
+  $$('button',tog).forEach(b=>{b.classList.toggle('on',b.dataset.v===ws.outputView);b.onclick=()=>{ws.outputView=b.dataset.v;renderOutput(ws);};});
+  if(ws.outputView==='table'){
+    const th=run.columns.map(c=>{
+      const col=aliasColor(ws,c.from)||'blue';
+      return '<th class="h-'+col+'">'+esc(c.col)+'<span class="prov t-'+col+'">'+esc(c.from)+' · '+esc(c.path)+'</span></th>';
+    }).join('');
+    const trs=run.rows.map(r=>'<tr>'+r.cells.map(c=>'<td'+(c.miss?' class="missv"':'')+'>'+(c.miss?'no match':esc(c.v))+'</td>').join('')+'</tr>').join('');
+    host.innerHTML='<div class="tblwrap"><table class="out"><thead><tr>'+th+'</tr></thead><tbody>'+trs+'</tbody></table></div>';
+  }else{
+    renderCards(ws,host,run);
+  }
+}
+function renderCards(ws,host,run){
+  const joins=ws.config.joins;
+  const total=run.rows.length;
+  const full=run.rows.filter(r=>joins.every(j=>r.row.joined[j.alias]&&r.row.joined[j.alias].row)).length;
+  const miss=total-full;
+  const f=ws.cardFilter;
+  const filtered=run.rows.filter(r=>{
+    const ok=joins.every(j=>r.row.joined[j.alias]&&r.row.joined[j.alias].row);
+    return f==='all'||(f==='full'&&ok)||(f==='miss'&&!ok);
+  });
+  const sums='<div class="matchsum">'+
+    '<span class="msum'+(f==='all'?' on':'')+'" data-f="all">All <b>'+total+'</b></span>'+
+    '<span class="msum'+(f==='full'?' on':'')+'" data-f="full">Fully matched <b>'+full+'</b></span>'+
+    '<span class="msum'+(f==='miss'?' on':'')+'" data-f="miss">Has misses <b>'+miss+'</b></span></div>';
+  const cards=filtered.map((r,ci)=>{
+    const primary=ws.sources[ws.primaryId];
+    const title=r.cells.length?esc(fmt(r.cells[0].v)):'row';
+    let segs='<div class="seg b-blue"><h6><span class="swatch" style="background:var(--blue)"></span>'+esc(ws.primaryId)+' · row '+r.row.left.index+' <button class="btn" data-peek="p" style="margin-left:auto;padding:1px 8px;font-size:10.5px">raw</button></h6><div class="kv">'+shallowKV(r.row.left.item)+'</div></div>';
+    for(const j of joins){
+      const jm=r.row.joined[j.alias];
+      if(jm&&jm.row){
+        segs+='<div class="seg b-'+j.color+'"><h6><span class="swatch" style="background:var(--'+j.color+')"></span>'+esc(j.alias)+' ← '+esc(ws.sources[j.sourceId]?ws.sources[j.sourceId].label:j.sourceId)+' <span class="keychip">key '+esc(fmt(jm.key))+'</span><button class="btn" data-peek="'+esc(j.alias)+'" style="margin-left:auto;padding:1px 8px;font-size:10.5px">raw</button></h6><div class="kv">'+shallowKV(jm.row.item)+'</div></div>';
+      }else{
+        segs+='<div class="seg b-'+j.color+'"><h6><span class="swatch" style="background:var(--'+j.color+')"></span>'+esc(j.alias)+'</h6><span class="nomatch">⚠ no match'+(jm&&jm.key!==undefined?' for key '+esc(fmt(jm.key)):'')+'</span></div>';
+      }
+    }
+    return '<div class="jcard" data-ci="'+ci+'"><div class="jch"><span class="rowno">#'+(ci+1)+'</span><b>'+title+'</b></div>'+segs+'</div>';
+  }).join('');
+  host.innerHTML='<div class="jointools">'+sums+'<span class="hint">Colors = provenance. "raw" opens the original JSON fragment each side contributed.</span></div><div class="cards">'+(cards||'<p class="hint">Nothing matches this filter.</p>')+'</div>';
+  $$('.msum',host).forEach(b=>b.onclick=()=>{ws.cardFilter=b.dataset.f;renderOutput(ws);});
+  $$('.jcard [data-peek]',host).forEach(b=>b.onclick=e=>{
+    const ci=+e.target.closest('.jcard').dataset.ci;
+    const r=filtered[ci];const which=e.target.dataset.peek;
+    if(which==='p')openDrawer(ws.primaryId+' · unwound element ['+r.row.left.index+']',treeHTML(r.row.left.item));
+    else{const jm=r.row.joined[which];openDrawer(which+' · joined element',treeHTML(jm.row.item));}
+  });
+}
+function shallowKV(item){
+  if(item===null||typeof item!=='object')return leafHTML(item);
+  const t=typeOf(item);
+  if(t==='array')return '<span class="jz">array['+item.length+']</span>';
+  return Object.keys(item).slice(0,6).map(k=>{
+    const v=item[k];
+    return '<div><span class="jk">'+esc(k)+'</span>: '+(typeof v==='object'&&v!==null?'<span class="jz">'+(Array.isArray(v)?'['+v.length+']':'{…}')+'</span>':leafHTML(v))+'</div>';
+  }).join('');
+}
+function configIssues(ws){
+  const issues=[];
+  if(ws.config.unwind){const st=pathStatus(ws,'primary','~');if(st.level!=='ok')issues.push({where:'unwind '+ws.config.unwind,st});}
+  for(const j of ws.config.joins){
+    if(j.leftKey){const st=pathStatus(ws,'primary',j.leftKey);if(st.level!=='ok')issues.push({where:'join '+j.alias+' left key',st});if(crossesArray(j.leftKey))issues.push({where:'join '+j.alias+' left key',st:{level:'warn',msg:'crosses un-unwound array'}});}
+    if(j.rightKey){const st=pathStatus(ws,j.alias,j.rightKey);if(st.level!=='ok')issues.push({where:'join '+j.alias+' right key',st});if(crossesArray(j.rightKey))issues.push({where:'join '+j.alias+' right key',st:{level:'warn',msg:'crosses un-unwound array'}});}
+  }
+  for(const m of ws.config.mappings)if(m.col&&m.path){const st=(m.from==='calc'?calcStatus(ws,m):pathStatus(ws,m.from,m.path,m.expectedType));if(st.level!=='ok')issues.push({where:'column '+m.col,st});}
+  return issues;
+}
+function renderStrip(ws){
+  const host=el(ws,'strip');if(!host)return;
+  const run=ws.lastRun;const issues=configIssues(ws);
+  const bad=issues.filter(i=>i.st.level==='bad').length,warn=issues.filter(i=>i.st.level==='warn').length;
+  const sch=ws.primaryId?ws.schemas[ws.primaryId]:null;
+  const jn=run?run.joinStats.filter(s=>s.ready):[];
+  const minPct=jn.length?Math.min(...jn.map(s=>s.total?Math.round(100*s.matched/s.total):0)):null;
+  const stages=[
+    {t:'Sources',v:Object.keys(ws.sources).length,s:'json inputs',cls:Object.keys(ws.sources).length?'':'bad',go:ws.prefix==='d-'?'d-sources':'b-inputs'},
+    {t:'Schema',v:sch?sch.size:0,s:'paths projected',cls:sch?'':'bad',go:ws.prefix+'fields'},
+    {t:'Unwind',v:run?run.unwound:0,s:'rows at grain',cls:run&&run.unwound?'':'warn',go:ws.prefix+'unwind'},
+    {t:'Join',v:jn.length+'/'+ws.config.joins.length,s:minPct===null?'active':'min match '+minPct+'%',cls:minPct!==null&&minPct<100?'warn':'',go:ws.prefix+'joins'},
+    {t:'Map',v:run?run.columns.length:0,s:bad?bad+' breaking':warn?warn+' warnings':'all resolve',cls:bad?'bad':warn?'warn':'',go:ws.prefix+'mappings'},
+    {t:'Output',v:run?run.rows.length+'×'+run.columns.length:'0×0',s:'rows × cols',cls:'',go:ws.prefix+'output'}
+  ];
+  host.innerHTML=stages.map((s,i)=>'<div class="stage '+s.cls+'" data-go="'+s.go+'"><h5><span class="dot"></span>'+s.t+'</h5><div class="v">'+s.v+'</div><div class="s">'+s.s+'</div></div>'+(i<stages.length-1?'<span class="arrow">→</span>':'')).join('');
+  $$('.stage',host).forEach(n=>n.onclick=()=>{const t=document.getElementById(n.dataset.go);if(t)t.scrollIntoView({behavior:'smooth',block:'center'});});
+}
+function renderVersions(){
+  const ws=state.demo;
+  const host=$('#d-versions');
+  host.innerHTML=Object.keys(VERSIONS).map(v=>'<button class="'+(v===ws.version?'on':'')+'" data-v="'+v+'">'+v+'</button>').join('');
+  $('#d-verslabel').textContent=VERSIONS[ws.version].label;
+  $$('button',host).forEach(b=>b.onclick=()=>switchVersion(b.dataset.v));
+  const keys=Object.keys(VERSIONS);const idx=keys.indexOf(ws.version);
+  const diffHost=$('#d-diff');
+  if(idx===0){diffHost.innerHTML='<span class="hint">Baseline contract. Switch versions to see the diff + config impact.</span>';return;}
+  const prev=ws.versionSchemas[keys[idx-1]],cur=ws.versionSchemas[ws.version];
+  const d=diffSchemas(prev,cur);
+  let html='<b style="font-size:12px">Contract diff '+keys[idx-1]+' → '+ws.version+'</b>';
+  html+=d.added.map(p=>'<div class="drow"><span class="dtag add">+ ADD</span><span>'+esc(p)+'</span></div>').join('');
+  html+=d.removed.map(p=>'<div class="drow"><span class="dtag rem">− REM</span><span>'+esc(p)+'</span></div>').join('');
+  html+=d.changed.map(c=>'<div class="drow"><span class="dtag chg">Δ TYPE</span><span>'+esc(c.p)+' '+esc(c.from)+'→'+esc(c.to)+'</span></div>').join('');
+  const issues=configIssues(ws);
+  html+='<div style="margin-top:9px"><b style="font-size:12px">Impact on your config</b></div>';
+  html+=issues.length?issues.map(i=>'<div class="drow">'+bdg(i.st)+'<span>'+esc(i.where)+'</span></div>').join(''):'<div class="drow">'+bdg({level:'ok',msg:'nothing breaks'})+'</div>';
+  diffHost.innerHTML=html;
+}
+function switchVersion(v){
+  const ws=state.demo;
+  ws.version=v;
+  ws.sources.trades={id:'trades',label:'trades.json ('+v+')',data:VERSIONS[v].data};
+  ws.schemas.trades=ws.versionSchemas[v];
+  refresh(ws);
+  const bad=configIssues(ws).filter(i=>i.st.level==='bad').length;
+  toast(bad?('⚠ '+v+' breaks '+bad+' config path'+(bad>1?'s':'')):(v+' applied — config still resolves'));
+}
+function refresh(ws){
+  ws.lastRun=runPipeline(ws);
+  renderSources(ws);renderFields(ws);renderUnwind(ws);renderJoins(ws);renderMappings(ws);renderOutput(ws);renderStrip(ws);
+  if(ws.id==='demo')renderVersions();
+  if(ws.id==='byo'){syncToTable(ws);renderTables();}
+  wireDnD(ws);wireFx(ws);
+}
+
+/* ===================== drag & drop / tap-tap ===================== */
+function chipPayload(n){return n.dataset.colref?{colRef:n.dataset.colref}:{srcId:n.dataset.src,path:n.dataset.path,type:n.dataset.type};}
+function assign(ws,role,idx,pl){
+  if(role==='map'){
+    const m=ws.config.mappings[idx];if(!m)return;
+    if(pl.colRef){
+      if(m.from!=='calc')return toast('[column] refs only work in fx columns — set source to fx first');
+      m.path=(m.path?m.path+' ':'')+'['+pl.colRef+']';ws.lastCalcIdx=idx;refresh(ws);return;
+    }
+    if(m.from==='calc')return toast('fx columns take formulas — drag [column] chips from the fx strip, not raw fields');
+    if(pl.srcId===ws.primaryId){m.from='primary';m.path=relify(pl.path,ws.config.unwind);}
+    else{
+      const j=ws.config.joins.find(x=>x.sourceId===pl.srcId);
+      if(!j)return toast('Join '+pl.srcId+' first (step 2), then map its fields');
+      m.from=j.alias;m.path=relify(pl.path,j.unwind);
+    }
+    m.expectedType=pl.type;
+    if(!m.col)m.col=lastSeg(pl.path);
+  }else if(role==='jleft'){
+    const j=ws.config.joins[idx];if(!j)return;
+    if(pl.srcId!==ws.primaryId)return toast('Left key must come from the primary source');
+    j.leftKey=relify(pl.path,ws.config.unwind);
+  }else if(role==='jright'){
+    const j=ws.config.joins[idx];if(!j)return;
+    if(pl.srcId!==j.sourceId)return toast('Right key must come from '+(ws.sources[j.sourceId]?ws.sources[j.sourceId].label:j.sourceId));
+    j.rightKey=relify(pl.path,j.unwind);
+  }
+  refresh(ws);
+}
+function wsOf(node){return node.closest('#tab-demo')?state.demo:state.byo;}
+function wireDnD(ws){
+  $$('#tab-'+ws.id+' .chip').forEach(c=>{
+    c.ondragstart=e=>{e.dataTransfer.setData('text/plain',JSON.stringify(chipPayload(c)));e.dataTransfer.effectAllowed='copy';};
+    c.onclick=()=>{
+      const was=c.classList.contains('sel');
+      $$('.chip.sel').forEach(x=>x.classList.remove('sel'));
+      if(!was){c.classList.add('sel');ws.selectedChip=chipPayload(c);toast('Now tap a key slot or a column path');}
+      else ws.selectedChip=null;
+    };
+  });
+  $$('#tab-'+ws.id+' [data-role]').forEach(z=>{
+    z.ondragover=e=>{e.preventDefault();z.classList.add('over');e.dataTransfer.dropEffect='copy';};
+    z.ondragleave=()=>z.classList.remove('over');
+    z.ondrop=e=>{
+      e.preventDefault();z.classList.remove('over');
+      let pl;try{pl=JSON.parse(e.dataTransfer.getData('text/plain'));}catch(err){return;}
+      assign(ws,z.dataset.role,+(z.dataset.mi!==undefined?z.dataset.mi:z.dataset.ji),pl);
+    };
+    z.addEventListener('click',()=>{
+      if(ws.selectedChip){
+        assign(ws,z.dataset.role,+(z.dataset.mi!==undefined?z.dataset.mi:z.dataset.ji),ws.selectedChip);
+        ws.selectedChip=null;
+      }
+    });
+  });
+}
+/* ===================== fx formula engine ===================== */
+function fxTokenize(src){
+  const toks=[];let i=0;
+  while(i<src.length){
+    const c=src[i];
+    if(/\s/.test(c)){i++;continue;}
+    if(/[0-9.]/.test(c)){let j=i;while(j<src.length&&/[0-9.]/.test(src[j]))j++;const n=parseFloat(src.slice(i,j));if(isNaN(n))throw new Error('bad number');toks.push({t:'num',v:n});i=j;continue;}
+    if(c==='['){const j=src.indexOf(']',i);if(j<0)throw new Error('unclosed [');const r=src.slice(i+1,j).trim();if(!r)throw new Error('empty [ ] ref');toks.push({t:'ref',v:r});i=j+1;continue;}
+    if(/[A-Za-z_]/.test(c)){
+      let j=i;while(j<src.length&&/[A-Za-z0-9_]/.test(src[j]))j++;
+      const w=src.slice(i,j);let k=j;while(k<src.length&&/\s/.test(src[k]))k++;
+      if(src[k]==='(')toks.push({t:'fn',v:w.toLowerCase()});else toks.push({t:'ref',v:w});
+      i=j;continue;
+    }
+    if('+-*/%(),'.includes(c)){toks.push({t:c});i++;continue;}
+    throw new Error('unexpected "'+c+'"');
+  }
+  return toks;
+}
+function fxParse(src){
+  const toks=fxTokenize(src);let p=0;
+  const peek=()=>toks[p];
+  const eat=t=>{if(!toks[p]||toks[p].t!==t)throw new Error('expected '+t);return toks[p++];};
+  function expr(){let n=term();while(peek()&&(peek().t==='+'||peek().t==='-')){const op=toks[p++].t;n={t:'bin',op,l:n,r:term()};}return n;}
+  function term(){let n=unary();while(peek()&&(peek().t==='*'||peek().t==='/'||peek().t==='%')){const op=toks[p++].t;n={t:'bin',op,l:n,r:unary()};}return n;}
+  function unary(){if(peek()&&peek().t==='-'){p++;return{t:'neg',v:unary()};}return primary();}
+  function primary(){
+    const tk=peek();if(!tk)throw new Error('unexpected end of formula');
+    if(tk.t==='num'){p++;return{t:'num',v:tk.v};}
+    if(tk.t==='ref'){p++;return{t:'ref',v:tk.v};}
+    if(tk.t==='fn'){p++;eat('(');const args=[];if(peek()&&peek().t!==')'){args.push(expr());while(peek()&&peek().t===','){p++;args.push(expr());}}eat(')');return{t:'fn',v:tk.v,args};}
+    if(tk.t==='('){p++;const n=expr();eat(')');return n;}
+    throw new Error('unexpected token');
+  }
+  const n=expr();
+  if(p!==toks.length)throw new Error('unexpected trailing input');
+  return n;
+}
+const FX_FNS={
+  sum:a=>a.reduce((x,y)=>x+y,0),
+  avg:a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN,
+  min:a=>Math.min.apply(null,a),max:a=>Math.max.apply(null,a),
+  abs:a=>Math.abs(a[0]),
+  round:a=>{const f=Math.pow(10,a.length>1?a[1]:0);return Math.round(a[0]*f)/f;},
+  pow:a=>Math.pow(a[0],a[1]),sqrt:a=>Math.sqrt(a[0])
+};
+function fxRefs(node,out){
+  out=out||[];if(!node)return out;
+  if(node.t==='ref')out.push(node.v);
+  else if(node.t==='bin'){fxRefs(node.l,out);fxRefs(node.r,out);}
+  else if(node.t==='neg')fxRefs(node.v,out);
+  else if(node.t==='fn')node.args.forEach(a=>fxRefs(a,out));
+  return out;
+}
+function fxEval(node,env){
+  switch(node.t){
+    case 'num':return node.v;
+    case 'ref':{const x=parseFloat(env[node.v]);return isNaN(x)?NaN:x;}
+    case 'neg':return -fxEval(node.v,env);
+    case 'bin':{const l=fxEval(node.l,env),r=fxEval(node.r,env);
+      return node.op==='+'?l+r:node.op==='-'?l-r:node.op==='*'?l*r:node.op==='/'?(r===0?NaN:l/r):l%r;}
+    case 'fn':{const f=FX_FNS[node.v];if(!f)throw new Error('unknown function '+node.v);return f(node.args.map(a=>fxEval(a,env)));}
+  }
+}
+const fxCache={};
+function fxCompile(src){
+  if(fxCache[src])return fxCache[src];
+  const r={};
+  try{r.ast=fxParse(src);}catch(e){r.err=e.message||String(e);}
+  fxCache[src]=r;return r;
+}
+function calcStatus(ws,m){
+  if(!m.path)return{level:'bad',msg:'empty formula'};
+  const c=fxCompile(m.path);
+  if(c.err)return{level:'bad',msg:'formula error: '+c.err};
+  const idx=ws.config.mappings.indexOf(m);
+  const refs=fxRefs(c.ast);
+  for(const r of refs){
+    const ri=ws.config.mappings.findIndex(x=>x.col===r);
+    if(ri<0)return{level:'bad',msg:'unknown column ['+r+']'};
+    if(ri>=idx)return{level:'warn',msg:'['+r+'] is defined below this fx column — move it above (left→right eval)'};
+    if(ws.config.mappings[ri].from==='calc'&&ri===idx)return{level:'bad',msg:'self reference'};
+  }
+  for(const fn of collectFns(c.ast))if(!FX_FNS[fn])return{level:'bad',msg:'unknown function '+fn};
+  return{level:'ok',msg:'fx'+(refs.length?' · refs '+refs.join(', '):'')};
+}
+function collectFns(node,out){
+  out=out||[];if(!node)return out;
+  if(node.t==='fn'){out.push(node.v);node.args.forEach(a=>collectFns(a,out));}
+  else if(node.t==='bin'){collectFns(node.l,out);collectFns(node.r,out);}
+  else if(node.t==='neg')collectFns(node.v,out);
+  return out;
+}
+function calcCell(ws,m,env){
+  const c=fxCompile(m.path);
+  if(c.err)return{v:'#ERR'};
+  try{
+    const v=fxEval(c.ast,env);
+    return{v:(typeof v==='number'&&isFinite(v))?+v.toPrecision(12):'#NUM'};
+  }catch(e){return{v:'#ERR'};}
+}
+function fxToolbar(ws){
+  const cols=ws.config.mappings.filter(m=>m.col).map(m=>m.col);
+  return '<div class="fxbar"><h5>fx · build formulas from output columns</h5><div class="chips">'+
+    cols.map(c=>'<span class="chip colchip c-fx" draggable="true" data-colref="'+esc(c)+'"><span class="grip">⋮⋮</span>['+esc(c)+']</span>').join('')+
+    '<span style="width:8px"></span>'+
+    ['sum(','avg(','min(','max(','round(','abs(','sqrt(','pow(','(',')','+','-','*','/'].map(f=>'<button class="fxfn" data-ins="'+esc(f)+'">'+esc(f)+'</button>').join('')+
+    '</div><p class="hint" style="margin-top:6px">Drag a <span class="mono">[column]</span> chip into an fx formula (or tap chip → tap formula). Nested brackets and mixed ops all parse: <span class="mono">sum([spot],[refPx]) - sum([delta])*100</span>, <span class="mono">round(([spot]-[refPx])/[refPx],4)</span>. fx evaluates left→right down the column list.</p></div>';
+}
+function wireFx(ws){
+  $$('#tab-'+ws.id+' input[data-role="map"]').forEach(inp=>{
+    const i=+inp.dataset.mi;
+    if(ws.config.mappings[i]&&ws.config.mappings[i].from==='calc')inp.addEventListener('focus',()=>ws.lastCalcIdx=i);
+  });
+  $$('#tab-'+ws.id+' .fxfn').forEach(b=>b.onclick=()=>{
+    let i=ws.lastCalcIdx;
+    if(i==null||!ws.config.mappings[i]||ws.config.mappings[i].from!=='calc'){
+      const calcs=ws.config.mappings.map((m,x)=>m.from==='calc'?x:-1).filter(x=>x>=0);
+      i=calcs.length?calcs[calcs.length-1]:null;
+    }
+    if(i==null)return toast('No fx column yet — tap “+ Add fx column” first');
+    const m=ws.config.mappings[i];
+    const ins=b.dataset.ins;
+    m.path=(m.path||'')+(m.path&&!/[(\s]$/.test(m.path)&&!/^[)+\-*/%]/.test(ins)?' ':'')+ins;
+    ws.lastCalcIdx=i;refresh(ws);
+  });
+}
+
+/* ===================== exports ===================== */
+function exportCsv(ws){
+  const run=ws.lastRun;
+  if(!run||!run.columns.length||!run.rows.length)return toast('Nothing to export yet');
+  const csv=toCsv(run.columns.map(c=>c.col),run.rows.map(r=>r.cells.map(c=>c.miss?'':c.v)));
+  download('dss-output-'+(ws.id==='byo'&&activeTable(ws)?activeTable(ws).name:ws.id)+'.csv',csv,'text/csv');
+  toast('CSV exported — '+run.rows.length+' rows');
+}
+function exportMapping(ws){
+  const cfg={
+    tool:'Data Schema Studio',exportedAt:new Date().toISOString(),
+    primary:ws.primaryId,unwind:ws.config.unwind||null,
+    joins:ws.config.joins.map(j=>({alias:j.alias,type:j.type==='inner'?'inner':'left',sourceId:j.sourceId,unwind:j.unwind||null,leftKey:j.leftKey||null,rightKey:j.rightKey||null})),
+    mappings:ws.config.mappings.filter(m=>m.col).map(m=>m.from==='calc'
+      ?{col:m.col,kind:'calc',formula:m.path}
+      :{col:m.col,kind:'path',from:m.from,path:m.path,expectedType:m.expectedType||undefined})
+  };
+  download('dss-mapping-'+(ws.id==='byo'&&activeTable(ws)?activeTable(ws).name:ws.id)+'.json',JSON.stringify(cfg,null,2),'application/json');
+  toast('Mapping + joins + fx exported');
+}
+function exportSchema(ws){
+  const out={tool:'Data Schema Studio',exportedAt:new Date().toISOString(),sources:{}};
+  for(const id of Object.keys(ws.schemas)){
+    out.sources[id]={paths:[...ws.schemas[id].entries()].map(([p,e])=>({path:p,types:[...e.types],count:e.count}))};
+  }
+  if(ws.id==='demo'){
+    out.activeVersion=ws.version;
+    out.versionDiffs=[];
+    const ks=Object.keys(VERSIONS);
+    for(let i=1;i<ks.length;i++){
+      const d=diffSchemas(ws.versionSchemas[ks[i-1]],ws.versionSchemas[ks[i]]);
+      out.versionDiffs.push({from:ks[i-1],to:ks[i],added:d.added,removed:d.removed,typeChanged:d.changed});
+    }
+  }
+  out.configImpact=configIssues(ws).map(i=>({where:i.where,level:i.st.level==='bad'?'breaking':i.st.level,detail:i.st.msg}));
+  download('dss-schema-analysis-'+ws.id+'.json',JSON.stringify(out,null,2),'application/json');
+  toast('Schema analysis exported');
+}
+
+/* ===================== BYO tab ===================== */
+const SAMPLE_INPUTS=[
+'{"desk":"EQ_SG","orders":[{"orderId":"O-1","instrument":{"ric":"TSLA.O"},"qty":120,"legs":[{"legNo":1,"px":213.9},{"legNo":2,"px":214.6}]},{"orderId":"O-2","instrument":{"ric":"MSFT.O"},"qty":300,"legs":[{"legNo":1,"px":99.4}]}]}',
+'{"snapshots":[{"ric":"TSLA.O","last":214.3,"bidAsk":{"bid":214.1,"ask":214.5}},{"ric":"MSFT.O","last":99.8,"bidAsk":{"bid":99.7,"ask":99.9}}]}'
+];
+let bworker=null;const pendingInfer={};let inferSeq=0;
+function getWorker(){
+  if(bworker!==null)return bworker;
+  try{
+    const src='self.onmessage=function(e){var d=e.data;try{var v=JSON.parse(d.text);var seen={};'+
+      'function ty(x){return x===null?"null":Object.prototype.toString.call(x)==="[object Array]"?"array":typeof x}'+
+      'function walk(v,p){var t=ty(v);var s=seen[p]||(seen[p]={types:{},count:0});s.types[t]=1;s.count++;'+
+      'if(t==="object"){for(var k in v)walk(v[k],p+"."+k)}else if(t==="array"){var n=Math.min(v.length,200);for(var i=0;i<n;i++)walk(v[i],p+"[]")}}'+
+      'walk(v,"$");var paths=[];for(var k2 in seen)paths.push({path:k2,types:Object.keys(seen[k2].types),count:seen[k2].count});'+
+      'self.postMessage({id:d.id,ok:true,paths:paths});}catch(err){self.postMessage({id:d.id,ok:false,error:String(err&&err.message||err)})}};';
+    bworker=new Worker(URL.createObjectURL(new Blob([src],{type:'application/javascript'})));
+    bworker.onmessage=e=>{const cb=pendingInfer[e.data.id];if(cb){delete pendingInfer[e.data.id];cb(e.data);}};
+  }catch(e){bworker=false;}
+  return bworker;
+}
+function renderInputs(){
+  const ws=state.byo;
+  const host=el(ws,'inputs');
+  host.innerHTML=ws.inputs.map((inp,i)=>
+    '<div class="inputcard" data-ii="'+i+'">'+
+    '<div class="ih"><input class="nm" data-act="inm" value="'+esc(inp.name)+'" title="Dataset name">'+
+    '<button class="btn" data-act="ismp" style="padding:3px 9px;font-size:11px">sample</button>'+
+    '<button class="x" data-act="idel" style="border:0;background:transparent;color:var(--muted);font-size:14px;margin-left:auto;cursor:pointer">✕</button></div>'+
+    '<textarea data-act="itxt" spellcheck="false" placeholder=\'paste JSON here, then “Infer schema”\'>'+esc(inp.text)+'</textarea>'+
+    '<div class="ift"><button class="btn pri" data-act="iinf">Infer schema</button>'+
+    (inp.busy?'<span class="spin"></span><span class="hint">projecting schema off-thread…</span>':'')+
+    (inp.err?'<span class="bdg bad"><span class="b"></span>'+esc(inp.err)+'</span>':'')+
+    (!inp.busy&&!inp.err&&inp.pathCount?'<span class="bdg ok"><span class="b"></span>'+inp.pathCount+' paths projected</span>':'')+
+    '</div></div>'
+  ).join('')||'<p class="hint">No inputs yet — tap “+ Add input”.</p>';
+  $$('[data-ii]',host).forEach(card=>{
+    const i=+card.dataset.ii,inp=ws.inputs[i];
+    $('[data-act="inm"]',card).onchange=e=>{inp.name=e.target.value.trim()||inp.id;if(ws.sources[inp.id])ws.sources[inp.id].label=inp.name;refresh(ws);renderInputs();};
+    $('[data-act="itxt"]',card).onchange=e=>{inp.text=e.target.value;};
+    $('[data-act="ismp"]',card).onclick=()=>{inp.text=SAMPLE_INPUTS[i%SAMPLE_INPUTS.length];renderInputs();toast('Sample pasted — now “Infer schema”');};
+    $('[data-act="iinf"]',card).onclick=()=>inferInput(i);
+    $('[data-act="idel"]',card).onclick=()=>{
+      delete ws.sources[inp.id];delete ws.schemas[inp.id];
+      for(const t of ws.tables){
+        t.config.joins=t.config.joins.filter(j=>j.sourceId!==inp.id);
+        if(t.primaryId===inp.id)t.primaryId=Object.keys(ws.sources)[0]||null;
+      }
+      const at=activeTable(ws);
+      if(at){ws.config=at.config;ws.primaryId=at.primaryId;}
+      ws.inputs.splice(i,1);
+      refresh(ws);renderInputs();
+    };
+  });
+}
+function inferInput(i){
+  const ws=state.byo;const inp=ws.inputs[i];
+  const card=$('[data-ii="'+i+'"]',el(ws,'inputs'));
+  if(card)inp.text=$('[data-act="itxt"]',card).value;
+  if(!inp.text.trim()){inp.err='paste some JSON first';return renderInputs();}
+  inp.err=null;inp.busy=true;inp.pathCount=0;renderInputs();
+  const finish=res=>{
+    inp.busy=false;
+    if(!res.ok){
+      inp.err=res.error;
+      delete ws.sources[inp.id];delete ws.schemas[inp.id];
+    }else{
+      let data=null;try{data=JSON.parse(inp.text);}catch(e){}
+      const map=new Map();
+      res.paths.forEach(p=>map.set(p.path,{types:new Set(p.types),count:p.count}));
+      ws.sources[inp.id]={id:inp.id,label:inp.name,data};
+      ws.schemas[inp.id]=map;
+      inp.pathCount=map.size;
+      if(!ws.primaryId){ws.primaryId=inp.id;const t=activeTable(ws);if(t)t.primaryId=inp.id;}
+      toast(inp.name+': '+map.size+' schema paths projected');
+    }
+    refresh(ws);renderInputs();
+  };
+  const id=++inferSeq;
+  const w=getWorker();
+  if(w){pendingInfer[id]=finish;w.postMessage({id,text:inp.text});}
+  else setTimeout(()=>{ // sync fallback if Workers are blocked
+    try{const data=JSON.parse(inp.text);const map=inferPaths(data);finish({ok:true,paths:[...map.entries()].map(([p,e])=>({path:p,types:[...e.types],count:e.count}))});}
+    catch(err){finish({ok:false,error:String(err.message||err)});}
+  },10);
+}
+
+/* ===================== workspace: tables ===================== */
+function activeTable(ws){return ws.tables&&ws.tables.length?ws.tables[ws.active]:null;}
+function syncToTable(ws){
+  const t=activeTable(ws);if(!t)return;
+  t.primaryId=ws.primaryId;t.lastRun=ws.lastRun;t.outputView=ws.outputView;t.cardFilter=ws.cardFilter;
+}
+function loadTable(ws,i){
+  syncToTable(ws);
+  ws.active=i;
+  const t=ws.tables[i];
+  ws.config=t.config;ws.primaryId=t.primaryId;ws.lastRun=t.lastRun||null;
+  ws.outputView=t.outputView||'table';ws.cardFilter=t.cardFilter||'all';
+  ws.lastCalcIdx=null;ws.selectedChip=null;
+}
+function addTable(ws,name){
+  const t={
+    id:'t'+(++ws.tableSeq),name:name||('table_'+ws.tableSeq),
+    primaryId:ws.primaryId||Object.keys(ws.sources)[0]||null,
+    outputView:'table',cardFilter:'all',lastRun:null,
+    config:{unwind:'',joins:[],mappings:[{col:'',from:'primary',path:'',expectedType:''}]}
+  };
+  ws.tables.push(t);
+  return t;
+}
+function renderTables(){
+  const ws=state.byo;
+  const host=el(ws,'tables');if(!host)return;
+  host.innerHTML=ws.tables.map((t,i)=>{
+    const on=i===ws.active;
+    const run=on?ws.lastRun:t.lastRun;
+    const rows=run?run.rows.length:0;
+    return '<div class="ttab'+(on?' on':'')+'" data-ti="'+i+'" title="'+(on?'Active table — click name to rename':'Switch to this table')+'">'+
+      (on?'<input class="tx" value="'+esc(t.name)+'">':'<span>'+esc(t.name)+'</span>')+
+      '<span class="cnt">'+rows+'r</span>'+
+      (ws.tables.length>1?'<button class="del" title="Delete table">✕</button>':'')+
+      '</div>';
+  }).join('')+'<button class="btn" id="b-addtable">+ Add table</button>';
+  $$('.ttab',host).forEach(n=>{
+    const i=+n.dataset.ti;
+    n.onclick=e=>{
+      if(e.target.classList.contains('del')||e.target.classList.contains('tx'))return;
+      if(i!==ws.active){loadTable(ws,i);refresh(ws);}
+    };
+    const tx=$('.tx',n);
+    if(tx)tx.onchange=e=>{ws.tables[i].name=e.target.value.trim()||ws.tables[i].name;renderTables();};
+    const del=$('.del',n);
+    if(del)del.onclick=()=>{
+      if(!confirm('Delete table "'+ws.tables[i].name+'"? Its mapping/joins are lost (datasets stay).'))return;
+      ws.tables.splice(i,1);
+      if(ws.active>=ws.tables.length)ws.active=ws.tables.length-1;
+      else if(i<ws.active)ws.active--;
+      const t=ws.tables[ws.active];
+      ws.config=t.config;ws.primaryId=t.primaryId;ws.lastRun=t.lastRun||null;
+      ws.outputView=t.outputView||'table';ws.cardFilter=t.cardFilter||'all';
+      refresh(ws);
+    };
+  });
+  const add=$('#b-addtable');
+  if(add)add.onclick=()=>{
+    const t=addTable(ws);
+    loadTable(ws,ws.tables.length-1);
+    refresh(ws);
+    toast('Table "'+t.name+'" added — it shares the workspace datasets');
+  };
+}
+
+/* ===================== import / files ===================== */
+function pickFiles(multiple,cb){
+  const inp=$('#filepick');
+  inp.multiple=!!multiple;
+  inp.onchange=()=>{const fs=[...inp.files];inp.value='';cb(fs);};
+  inp.click();
+}
+function readFileText(f){
+  return new Promise((res,rej)=>{
+    const r=new FileReader();
+    r.onload=()=>res(r.result);
+    r.onerror=()=>rej(new Error('read failed'));
+    r.readAsText(f);
+  });
+}
+function applyMappingConfig(ws,cfg){
+  if(!cfg||typeof cfg!=='object'||!Array.isArray(cfg.mappings))throw new Error('not a mapping export (missing mappings[])');
+  if(ws.id==='byo'&&cfg.primary&&ws.sources[cfg.primary]){
+    ws.primaryId=cfg.primary;
+    const t=activeTable(ws);if(t)t.primaryId=cfg.primary;
+  }
+  ws.config.unwind=cfg.unwind||'';
+  ws.config.joins=(cfg.joins||[]).map((j,i)=>({
+    alias:j.alias||('j'+(i+1)),type:j.type==='inner'?'inner':'left',
+    sourceId:j.sourceId||j.source||'',unwind:j.unwind||'',
+    leftKey:j.leftKey||'',rightKey:j.rightKey||'',color:JC[i%JC.length]
+  }));
+  ws.config.mappings=(cfg.mappings||[]).map(m=>m.kind==='calc'
+    ?{col:m.col,from:'calc',path:m.formula||'',expectedType:''}
+    :{col:m.col,from:m.from||'primary',path:m.path||'',expectedType:m.expectedType||''});
+  if(!ws.config.mappings.length)ws.config.mappings.push({col:'',from:'primary',path:'',expectedType:''});
+  refresh(ws);
+  const bad=configIssues(ws).filter(i=>i.st.level==='bad').length;
+  toast('Mapping imported'+(bad?' — '+bad+' path(s) do not resolve against current sources (see red badges)':' — all paths resolve'));
+}
+function importMapping(ws){
+  pickFiles(false,async fs=>{
+    if(!fs.length)return;
+    try{applyMappingConfig(ws,JSON.parse(await readFileText(fs[0])));}
+    catch(e){toast('Import failed: '+e.message);}
+  });
+}
+function importDataFiles(){
+  const ws=state.byo;
+  pickFiles(true,async fs=>{
+    for(const f of fs){
+      let text='';
+      try{text=await readFileText(f);}catch(e){toast('Could not read '+f.name);continue;}
+      const id='in'+(++ws.inputSeq);
+      ws.inputs.push({id,name:f.name.replace(/\.json$/i,''),text,busy:false,err:null,pathCount:0});
+      renderInputs();
+      inferInput(ws.inputs.length-1);
+    }
+    if(fs.length)toast(fs.length+' data file(s) importing…');
+  });
+}
+
+/* ===================== workspace: serialize / persist ===================== */
+function serializeWorkspace(){
+  const ws=state.byo;
+  syncToTable(ws);
+  const nameOf=id=>{const x=ws.inputs.find(v=>v.id===id);return x?x.name:id;};
+  return{
+    tool:'Data Schema Studio',kind:'workspace',version:1,exportedAt:new Date().toISOString(),
+    name:ws.name,description:ws.description,
+    datasets:ws.inputs.map(inp=>({name:inp.name,json:inp.text})),
+    tables:ws.tables.map(t=>({
+      name:t.name,
+      primary:t.primaryId?nameOf(t.primaryId):null,
+      unwind:t.config.unwind||null,
+      joins:t.config.joins.map(j=>({alias:j.alias,type:j.type==='inner'?'inner':'left',source:nameOf(j.sourceId),unwind:j.unwind||null,leftKey:j.leftKey||null,rightKey:j.rightKey||null})),
+      mappings:t.config.mappings.filter(m=>m.col).map(m=>m.from==='calc'
+        ?{col:m.col,kind:'calc',formula:m.path}
+        :{col:m.col,kind:'path',from:m.from,path:m.path,expectedType:m.expectedType||undefined})
+    }))
+  };
+}
+function loadWorkspace(w){
+  const ws=state.byo;
+  ws.name=w.name||'workspace';ws.description=w.description||'';
+  ws.inputs=[];ws.sources={};ws.schemas={};ws.tables=[];
+  ws.inputSeq=0;ws.tableSeq=0;ws.aliasSeq=1;ws.active=0;ws.primaryId=null;ws.lastRun=null;
+  const byName={};
+  for(const d of (w.datasets||[])){
+    const id='in'+(++ws.inputSeq);
+    ws.inputs.push({id,name:d.name||id,text:d.json||'',busy:false,err:null,pathCount:0});
+    byName[d.name]=id;
+  }
+  for(const tw of (w.tables||[])){
+    const t=addTable(ws,tw.name);
+    t.primaryId=byName[tw.primary]||null;
+    t.config.unwind=tw.unwind||'';
+    t.config.joins=(tw.joins||[]).map((j,i)=>({
+      alias:j.alias||('j'+(i+1)),type:j.type==='inner'?'inner':'left',
+      sourceId:byName[j.source]||'',unwind:j.unwind||'',
+      leftKey:j.leftKey||'',rightKey:j.rightKey||'',color:JC[i%JC.length]
+    }));
+    t.config.mappings=(tw.mappings||[]).map(m=>m.kind==='calc'
+      ?{col:m.col,from:'calc',path:m.formula||'',expectedType:''}
+      :{col:m.col,from:m.from||'primary',path:m.path||'',expectedType:m.expectedType||''});
+    if(!t.config.mappings.length)t.config.mappings.push({col:'',from:'primary',path:'',expectedType:''});
+  }
+  if(!ws.tables.length)addTable(ws);
+  const t0=ws.tables[0];
+  ws.config=t0.config;ws.primaryId=t0.primaryId;
+  ws.outputView='table';ws.cardFilter='all';
+  const wn=$('#b-wsname'),wd=$('#b-wsdesc');
+  if(wn)wn.value=ws.name;
+  if(wd)wd.value=ws.description;
+  renderInputs();
+  ws.inputs.forEach((inp,i)=>{if(inp.text&&inp.text.trim())inferInput(i);});
+  refresh(ws);
+  toast('Workspace "'+ws.name+'" loaded — schemas re-projecting');
+}
+const LS_KEY='dss-workspaces';
+function lsAvailable(){try{localStorage.setItem('__dss','1');localStorage.removeItem('__dss');return true;}catch(e){return false;}}
+function lsGetAll(){try{return JSON.parse(localStorage.getItem(LS_KEY)||'{}');}catch(e){return {};}}
+function lsSetAll(obj){try{localStorage.setItem(LS_KEY,JSON.stringify(obj));return true;}catch(e){return false;}}
+function renderSavedList(){
+  const sel=$('#b-ws-saved');if(!sel)return;
+  const all=lsGetAll();
+  sel.innerHTML='<option value="">load saved…</option>'+Object.keys(all).sort().map(k=>'<option value="'+esc(k)+'">'+esc(k)+'</option>').join('');
+}
+
+/* ===================== init ===================== */
+$$('nav.tabs button').forEach(b=>b.onclick=()=>{
+  $$('nav.tabs button').forEach(x=>x.classList.toggle('active',x===b));
+  $$('.tabpanel').forEach(p=>p.classList.toggle('active',p.id==='tab-'+b.dataset.tab));
+});
+$$('.skill .cp').forEach(b=>b.onclick=()=>{
+  copyText(b.closest('.skill').querySelector('pre').textContent);
+  b.textContent='Copied ✓';setTimeout(()=>b.textContent='Copy',1400);
+});
+$('#d-exp-csv').onclick=()=>exportCsv(state.demo);
+$('#d-exp-map').onclick=()=>exportMapping(state.demo);
+$('#d-exp-schema').onclick=()=>exportSchema(state.demo);
+$('#d-imp-map').onclick=()=>importMapping(state.demo);
+$('#b-exp-csv').onclick=()=>exportCsv(state.byo);
+$('#b-exp-map').onclick=()=>exportMapping(state.byo);
+$('#b-exp-schema').onclick=()=>exportSchema(state.byo);
+$('#b-imp-map').onclick=()=>importMapping(state.byo);
+$('#b-addinput').onclick=()=>{
+  const ws=state.byo;const id='in'+(++ws.inputSeq);
+  ws.inputs.push({id,name:id+'.json',text:'',busy:false,err:null,pathCount:0});
+  renderInputs();
+};
+/* --- workspace bar --- */
+$('#b-wsname').onchange=e=>{state.byo.name=e.target.value.trim()||'workspace';e.target.value=state.byo.name;};
+$('#b-wsdesc').onchange=e=>{state.byo.description=e.target.value;};
+$('#b-ws-export').onclick=()=>{
+  const w=serializeWorkspace();
+  download((w.name||'workspace').replace(/\s+/g,'_')+'.dss-workspace.json',JSON.stringify(w,null,2),'application/json');
+  toast('Workspace exported — datasets, tables, joins, mappings, fx, description');
+};
+$('#b-ws-import').onclick=()=>pickFiles(false,async fs=>{
+  if(!fs.length)return;
+  try{
+    const w=JSON.parse(await readFileText(fs[0]));
+    if(!w.datasets&&!w.tables)return toast('Not a workspace file — expected datasets[]/tables[]');
+    loadWorkspace(w);
+  }catch(e){toast('Import failed: '+e.message);}
+});
+$('#b-ws-importdata').onclick=importDataFiles;
+const LS_OK=lsAvailable();
+if(!LS_OK){
+  $('#b-ls-note').textContent='⚠ localStorage is blocked in this embedded preview — Save/Load local disabled. Open the file directly in a browser for persistence, or use Export/Import workspace.';
+  $('#b-ws-save').disabled=true;$('#b-ws-saved').disabled=true;$('#b-ws-del').disabled=true;
+}else{
+  $('#b-ls-note').textContent='Saved workspaces live in this browser only.';
+}
+$('#b-ws-save').onclick=()=>{
+  if(!LS_OK)return;
+  const w=serializeWorkspace();
+  const all=lsGetAll();all[w.name]=w;
+  if(lsSetAll(all)){renderSavedList();toast('Workspace "'+w.name+'" saved to this browser');}
+  else toast('Save failed — storage full or blocked. Use Export workspace instead.');
+};
+$('#b-ws-saved').onchange=e=>{
+  const all=lsGetAll();const w=all[e.target.value];
+  e.target.value='';
+  if(w)loadWorkspace(w);
+};
+$('#b-ws-del').onclick=()=>{
+  if(!LS_OK)return;
+  const all=lsGetAll();const n=$('#b-wsname').value.trim();
+  if(all[n]&&confirm('Delete saved workspace "'+n+'" from this browser?')){delete all[n];lsSetAll(all);renderSavedList();toast('Deleted saved "'+n+'"');}
+  else if(!all[n])toast('No saved workspace named "'+n+'"');
+};
+renderSavedList();
+(function init(){
+  const ws=state.demo;
+  ws.sources.trades={id:'trades',label:'trades.json (v1)',data:VERSIONS.v1.data};
+  for(const s of SECONDARY)ws.sources[s.id]={id:s.id,label:s.label,data:s.data};
+  for(const k of Object.keys(VERSIONS))ws.versionSchemas[k]=inferPaths(VERSIONS[k].data);
+  ws.schemas.trades=ws.versionSchemas.v1;
+  for(const s of SECONDARY)ws.schemas[s.id]=inferPaths(s.data);
+  refresh(ws);
+  const b=state.byo;
+  const t0=addTable(b,'table_1');
+  b.config=t0.config;b.primaryId=t0.primaryId;
+  refresh(b);renderInputs();
+})();
+</script>
+</body>
+</html>
